@@ -1,3 +1,5 @@
+import { cleanItemName } from "./packing.js";
+
 let seq = 0;
 
 export function uid(prefix = "id") {
@@ -41,7 +43,7 @@ export function hydrateOrder(data, fileName, id = uid("order")) {
       minPerBox: Number(group?.minPerBox) || 0,
       items: (Array.isArray(group?.items) && group.items.length ? group.items : [{}]).map((item) => ({
         id: uid("item"),
-        name: String(item?.name || ""),
+        name: cleanItemName(item?.name),
         expiryDate: String(item?.expiryDate || ""),
         quantity: Number(item?.quantity) || 0,
       })),

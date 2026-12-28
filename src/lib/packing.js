@@ -6,11 +6,24 @@ export function foldWidth(text) {
     .replace(/[\uff01-\uff5e]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
 }
 
+export function cleanItemName(name) {
+  let text = foldWidth(name).trim();
+  let previous = "";
+  while (text !== previous) {
+    previous = text;
+    text = text.replace(/[（(][^）)]*[）)]/g, "");
+  }
+  text = text.replace(/[（(][\s\S]*$/g, "");
+  text = text.replace(/[）)]/g, "");
+  text = text.replace(/(\d+)\s*人/g, "$1入");
+  return text.replace(/\s+/g, " ").trim();
+}
+
 export function simplifyItemName(name) {
-  let text = foldWidth(name).replace(/\s+/g, "");
+  let text = cleanItemName(name).replace(/\s+/g, "");
   text = text.replace(/流心酥/g, "").replace(/流心/g, "");
   text = text.replace(/^三統好食品/, "").replace(/^三統/, "");
-  return text || foldWidth(name).trim();
+  return text || cleanItemName(name);
 }
 
 export function parseMinPerBox(value) {

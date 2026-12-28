@@ -55,7 +55,12 @@ const PROMPT = `你是叫貨單辨識器。只根據檔案（照片或 PDF）中
   ]
 }
 
-quantity 與 minPerBox 必須是數字。品項名稱保留電腦列印原文，不要省略有列印數量的品項。`;
+quantity 與 minPerBox 必須是數字。不要省略有列印數量的品項。
+
+7. 品項名稱清理規則：
+- 移除商品名稱中所有半形括號 (...) 與全形括號 （...） 及其內部文字。
+- 若括號未閉合，從第一個括號開始刪到名稱結尾。例如「滿心禮盒9入(鳳凰流心酥*3顆+巧克力流心酥*3顆+芋泥...」只回傳「滿心禮盒9入」。
+- 若規格被誤判成「人」，例如 9人、6人、12人，請改成 9入、6入、12入。`;
 
 const ALLOWED_MIME = /^(image\/(png|jpe?g|webp|heic|heif)|application\/pdf)$/i;
 
@@ -77,6 +82,19 @@ function foldWidth(text) {
   return String(text || "")
     .replace(/\u3000/g, " ")
     .replace(/[\uff01-\uff5e]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+}
+
+function cleanItemName(name) {
+  let text = foldWidth(name).trim();
+  let previous = "";
+  while (text !== previous) {
+    previous = text;
+    text = text.replace(/[（(][^）)]*[）)]/g, "");
+  }
+  text = text.replace(/[（(][\s\S]*$/g, "");
+  text = text.replace(/[）)]/g, "");
+  text = text.replace(/(\d+)\s*人/g, "$1入");
+  return text.replace(/\s+/g, " ").trim();
 }
 
 function normalizeStore(raw) {
@@ -134,7 +152,7 @@ function normalizeOrder(source) {
       categoryCode: String(group?.categoryCode ?? "").trim(),
       minPerBox: normalizeMinPerBox(group?.minPerBox),
       items: (Array.isArray(group?.items) ? group.items : []).map((item) => ({
-        name: String(item?.name || "").trim(),
+        name: cleanItemName(item?.name),
         expiryDate: normalizeExpiry(storeShortName, item?.expiryDate),
         quantity: normalizeQuantity(item?.quantity),
       })),
