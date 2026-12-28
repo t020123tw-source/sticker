@@ -1,6 +1,7 @@
 import {
   computeStickerLayout,
   expiryLabel,
+  headerLabel,
   itemLabel,
   itemNameLabel,
   itemQtyLabel,
@@ -41,8 +42,7 @@ export default function StickerCard({
       >
         <article className={`sticker${single ? " sticker-single" : ""}`}>
           <div className="store-line" style={{ fontSize: layout.header }}>
-            <span className="min-w-0 truncate">{sticker.storeShortName || "—"}</span>
-            <span className="shrink-0">| {sticker.deliveryDate || "—"}</span>
+            {headerLabel(sticker)}
           </div>
           <div className="items">
             {sticker.items.map((item, itemIndex) => (

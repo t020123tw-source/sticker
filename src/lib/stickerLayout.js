@@ -1,11 +1,20 @@
 import { simplifyItemName } from "./packing.js";
 
 // 以估算字寬計算字級，不依賴 DOM 量測：列印用的隱藏清單也能得到與畫面一致的版面。
+// 貼紙總高 5cm：上 1/3 給門市與日期，下 2/3 給商品清單。
 const CM = 96 / 2.54;
-const PADDING = 0.28 * CM;
-const INNER_W = 7 * CM - PADDING * 2;
-const INNER_H = 5 * CM - PADDING * 2;
-const HEADER_EXTRA = 0.06 * CM + 2.5 + 0.08 * CM;
+const STICKER_W = 7 * CM;
+const STICKER_H = 5 * CM;
+const PAD_X = 0.28 * CM;
+const HEADER_H = STICKER_H / 3;
+const ITEMS_H = (STICKER_H * 2) / 3;
+const HEADER_PAD_Y = 0.1 * CM;
+const HEADER_BORDER = 2.5;
+const ITEMS_PAD_TOP = 0.08 * CM;
+const ITEMS_PAD_BOTTOM = 0.16 * CM;
+const INNER_W = STICKER_W - PAD_X * 2;
+const HEADER_INNER_H = HEADER_H - HEADER_PAD_Y * 2 - HEADER_BORDER;
+const ITEMS_INNER_H = ITEMS_H - ITEMS_PAD_TOP - ITEMS_PAD_BOTTOM;
 const SAFE = 0.92;
 const LINE = 1.1;
 const EXPIRY_RATIO = 0.5;
@@ -26,6 +35,10 @@ export function textEm(text) {
   let width = 0;
   for (const ch of String(text || "")) width += charEm(ch);
   return width;
+}
+
+export function headerLabel(sticker) {
+  return `${sticker.storeShortName || "—"} | ${sticker.deliveryDate || "—"}`;
 }
 
 export function itemLabel(item) {
@@ -68,11 +81,11 @@ export function computeStickerLayout(sticker) {
   const count = items.length;
   const isSingle = count === 1;
 
-  const headerEm = textEm(sticker.storeShortName || "—") + textEm(`| ${sticker.deliveryDate || "—"}`) + 0.5;
-  const headerCap = INNER_H * (isSingle ? 0.18 : 0.22);
-  const header = Math.max(11, Math.min((INNER_W * SAFE) / headerEm, headerCap));
-  const areaH = INNER_H - (header * LINE + HEADER_EXTRA);
-  const slotH = (areaH - Math.max(0, count - 1)) / count;
+  const header = Math.max(
+    12,
+    Math.min((HEADER_INNER_H * 0.96) / LINE, widthCap(headerLabel(sticker)))
+  );
+  const slotH = (ITEMS_INNER_H - Math.max(0, count - 1)) / count;
   const expiryCap = expiryWidthCap(items, isTaichung);
 
   let stacked = false;
