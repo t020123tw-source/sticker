@@ -59,6 +59,7 @@ export default function App() {
     } catch {
       // 字型載入失敗時仍以備用字型列印
     }
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     window.print();
   }
 

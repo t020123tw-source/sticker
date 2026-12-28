@@ -128,7 +128,9 @@ textarea {
 
 .sticker .item-line {
   width: 100%;
+  max-width: 100%;
   white-space: nowrap;
+  overflow: hidden;
   line-height: 1.1;
   font-weight: 900;
   text-align: left;
@@ -136,7 +138,9 @@ textarea {
 
 .sticker .expiry-line {
   width: 100%;
+  max-width: 100%;
   white-space: nowrap;
+  overflow: hidden;
   line-height: 1.15;
   font-weight: 700;
   text-align: left;
@@ -159,7 +163,11 @@ textarea {
   }
 
   .print-only {
-    display: none !important;
+    position: absolute;
+    left: -10000px;
+    top: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
 }
 
@@ -182,6 +190,13 @@ textarea {
 
   .no-print {
     display: none !important;
+  }
+
+  .print-only {
+    position: static !important;
+    left: auto !important;
+    visibility: visible !important;
+    pointer-events: auto;
   }
 
   .screen-layout,

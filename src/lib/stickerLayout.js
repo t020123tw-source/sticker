@@ -1,7 +1,7 @@
 import { simplifyItemName } from "./packing.js";
 
-// 以估算字寬計算字級，不依賴 DOM 量測：列印用的隱藏清單也能得到與畫面一致的版面。
-// 貼紙總高 5cm：上 1/3 給門市與日期，下 2/3 給商品清單。
+// 先用估算字寬給初始字級，再用 DOM 的 scrollWidth / clientWidth 微調，
+// 讓預覽與列印都能單行顯示且不溢出。貼紙總高 5cm：上 1/3 門市日期，下 2/3 商品。
 const CM = 96 / 2.54;
 const STICKER_W = 7 * CM;
 const STICKER_H = 5 * CM;
@@ -20,6 +20,8 @@ const LINE = 1.1;
 const EXPIRY_RATIO = 0.5;
 const EXPIRY_LINE = 1.15;
 const BLANK_EM = 5.5;
+const MIN_HEADER = 10;
+const MIN_ITEM = 8;
 
 function charEm(ch) {
   if (/[\u2E80-\u9FFF\uF900-\uFAFF\u3000-\u303F\uFF00-\uFFEF]/.test(ch)) return 1;
@@ -43,14 +45,6 @@ export function headerLabel(sticker) {
 
 export function itemLabel(item) {
   return `${simplifyItemName(item.name)}*${item.quantity}`;
-}
-
-export function itemNameLabel(item) {
-  return simplifyItemName(item.name);
-}
-
-export function itemQtyLabel(item) {
-  return `*${item.quantity}`;
 }
 
 export function expiryLabel(item) {
@@ -82,48 +76,64 @@ export function computeStickerLayout(sticker) {
   const isSingle = count === 1;
 
   const header = Math.max(
-    12,
+    MIN_HEADER,
     Math.min((HEADER_INNER_H * 0.96) / LINE, widthCap(headerLabel(sticker)))
   );
   const slotH = (ITEMS_INNER_H - Math.max(0, count - 1)) / count;
-  const expiryCap = expiryWidthCap(items, isTaichung);
+  const perSlotEm = LINE + (isTaichung ? EXPIRY_RATIO * EXPIRY_LINE : 0);
+  let item = (slotH * (isSingle ? 0.96 : 0.9)) / perSlotEm;
 
-  let stacked = false;
-  let item;
-
-  if (isSingle) {
-    const entry = items[0];
-    const oneLineEm = LINE + (isTaichung ? EXPIRY_RATIO * EXPIRY_LINE : 0);
-    const oneLine = Math.min((slotH * 0.96) / oneLineEm, widthCap(itemLabel(entry)), expiryCap);
-
-    const stackedEm = LINE * 2 + (isTaichung ? EXPIRY_RATIO * EXPIRY_LINE : 0);
-    const stackedSize = Math.min(
-      (slotH * 0.96) / stackedEm,
-      widthCap(itemNameLabel(entry)),
-      widthCap(itemQtyLabel(entry)),
-      expiryCap
-    );
-
-    if (stackedSize > oneLine + 0.5) {
-      stacked = true;
-      item = stackedSize;
-    } else {
-      item = oneLine;
-    }
-  } else {
-    const perSlotEm = LINE + (isTaichung ? EXPIRY_RATIO * EXPIRY_LINE : 0);
-    item = (slotH * 0.9) / perSlotEm;
-    for (const entry of items) {
-      item = Math.min(item, widthCap(itemLabel(entry)));
-    }
-    item = Math.min(item, expiryCap);
+  for (const entry of items) {
+    item = Math.min(item, widthCap(itemLabel(entry)));
   }
+  item = Math.min(item, expiryWidthCap(items, isTaichung));
+  item = Math.max(MIN_ITEM, item);
 
-  item = Math.max(8, item);
   return {
     header: round1(header),
     item: round1(item),
     expiry: round1(Math.max(7, item * EXPIRY_RATIO)),
-    stacked,
+  };
+}
+
+function lineOverflows(line) {
+  return line.scrollWidth > line.clientWidth + 0.5;
+}
+
+function applyItemSize(article, size) {
+  const expiry = Math.max(7, size * EXPIRY_RATIO);
+  article.querySelectorAll(".item-line").forEach((line) => {
+    line.style.fontSize = `${size}px`;
+  });
+  article.querySelectorAll(".expiry-line").forEach((line) => {
+    line.style.fontSize = `${expiry}px`;
+  });
+}
+
+export function fitStickerFonts(article, layout) {
+  if (!article || article.clientWidth === 0) return layout;
+
+  const headerEl = article.querySelector(".store-line");
+  let header = layout.header;
+  if (headerEl) {
+    headerEl.style.fontSize = `${header}px`;
+    while (header > MIN_HEADER && lineOverflows(headerEl)) {
+      header -= 0.4;
+      headerEl.style.fontSize = `${header}px`;
+    }
+  }
+
+  let item = layout.item;
+  applyItemSize(article, item);
+  const contentLines = [...article.querySelectorAll(".item-line, .expiry-line")];
+  while (item > MIN_ITEM && contentLines.some(lineOverflows)) {
+    item -= 0.4;
+    applyItemSize(article, item);
+  }
+
+  return {
+    header: round1(header),
+    item: round1(item),
+    expiry: round1(Math.max(7, item * EXPIRY_RATIO)),
   };
 }

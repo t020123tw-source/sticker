@@ -1,10 +1,10 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   computeStickerLayout,
   expiryLabel,
+  fitStickerFonts,
   headerLabel,
   itemLabel,
-  itemNameLabel,
-  itemQtyLabel,
 } from "../lib/stickerLayout.js";
 
 function ExpiryLine({ item, fontSize }) {
@@ -25,8 +25,28 @@ export default function StickerCard({
   wrapperProps,
 }) {
   const isTaichung = sticker.storeShortName === "台中";
-  const layout = computeStickerLayout(sticker);
-  const single = sticker.items.length === 1;
+  const articleRef = useRef(null);
+  const estimated = computeStickerLayout(sticker);
+  const [layout, setLayout] = useState(estimated);
+
+  useLayoutEffect(() => {
+    setLayout(estimated);
+    const article = articleRef.current;
+    if (!article) return undefined;
+
+    let cancelled = false;
+    const fit = () => {
+      if (cancelled || !articleRef.current) return;
+      setLayout(fitStickerFonts(articleRef.current, computeStickerLayout(sticker)));
+    };
+
+    fit();
+    const fontsReady = document.fonts?.ready;
+    if (fontsReady) fontsReady.then(fit).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [sticker, estimated.header, estimated.item, estimated.expiry]);
 
   return (
     <figure className="sticker-wrap" {...wrapperProps}>
@@ -40,7 +60,7 @@ export default function StickerCard({
           highlight ? "z-10 scale-105 ring-4 ring-amber-400 ring-offset-2 ring-offset-white" : ""
         } ${dimmed ? "opacity-40" : ""}`}
       >
-        <article className={`sticker${single ? " sticker-single" : ""}`}>
+        <article ref={articleRef} className={`sticker${sticker.items.length === 1 ? " sticker-single" : ""}`}>
           <div className="store-line" style={{ fontSize: layout.header }}>
             {headerLabel(sticker)}
           </div>
@@ -48,20 +68,9 @@ export default function StickerCard({
             {sticker.items.map((item, itemIndex) => (
               <div className="item-block" key={`${item.name}-${itemIndex}`}>
                 {isTaichung ? <ExpiryLine item={item} fontSize={layout.expiry} /> : null}
-                {layout.stacked ? (
-                  <>
-                    <div className="item-line" style={{ fontSize: layout.item }}>
-                      {itemNameLabel(item)}
-                    </div>
-                    <div className="item-line" style={{ fontSize: layout.item }}>
-                      {itemQtyLabel(item)}
-                    </div>
-                  </>
-                ) : (
-                  <div className="item-line" style={{ fontSize: layout.item }}>
-                    {itemLabel(item)}
-                  </div>
-                )}
+                <div className="item-line" style={{ fontSize: layout.item }}>
+                  {itemLabel(item)}
+                </div>
               </div>
             ))}
           </div>
