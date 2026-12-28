@@ -1,0 +1,224 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #f6f4ef;
+  color: #1c1917;
+  font-family: "Noto Sans TC", "PingFang TC", "Heiti TC", "Microsoft JhengHei", system-ui, sans-serif;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl bg-white shadow-sm ring-1 ring-stone-200/80;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-stone-800 shadow-sm ring-1 ring-stone-300/80 transition hover:bg-stone-50 hover:ring-stone-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .btn-primary {
+    @apply bg-stone-900 text-white ring-stone-900 hover:bg-stone-700 hover:ring-stone-700;
+  }
+
+  .btn-sm {
+    @apply rounded-lg px-2.5 py-1 text-xs;
+  }
+
+  .btn-danger {
+    @apply text-red-700 hover:bg-red-50 hover:ring-red-300;
+  }
+
+  .field {
+    @apply mt-1 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm font-medium text-stone-900 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-200;
+  }
+
+  .field-label {
+    @apply block text-xs font-bold text-stone-600;
+  }
+}
+
+.sticker-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.sticker-wrap {
+  margin: 0;
+}
+
+/* 貼紙本體：7cm × 5cm，字級由 StickerCard 依內容計算後以 inline style 指定 */
+.sticker {
+  width: 7cm;
+  height: 5cm;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: #000;
+  padding: 0.28cm;
+  box-sizing: border-box;
+  font-family: "Noto Sans TC", "PingFang TC", "Heiti TC", "Microsoft JhengHei", sans-serif;
+  font-weight: 900;
+  line-height: 1.1;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.sticker .store-line {
+  display: flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3em;
+  border-bottom: 2.5px solid #000;
+  padding-bottom: 0.06cm;
+  margin-bottom: 0.08cm;
+  white-space: nowrap;
+  overflow: hidden;
+  line-height: 1.1;
+  font-weight: 900;
+}
+
+.sticker .items {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sticker .item-block {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+}
+
+.sticker .item-block + .item-block {
+  border-top: 1px solid #000;
+}
+
+.sticker .item-line {
+  white-space: nowrap;
+  line-height: 1.1;
+  font-weight: 900;
+}
+
+.sticker .expiry-line {
+  white-space: nowrap;
+  line-height: 1.15;
+  font-weight: 700;
+}
+
+.sticker .expiry-blank {
+  display: inline-block;
+  width: 5.5em;
+  height: 1em;
+  border-bottom: 1.5px solid #000;
+  vertical-align: bottom;
+}
+
+@media screen {
+  .sticker {
+    border-radius: 10px;
+    box-shadow:
+      0 1px 2px rgba(28, 25, 23, 0.08),
+      0 6px 16px rgba(28, 25, 23, 0.08);
+  }
+
+  .print-only {
+    display: none !important;
+  }
+}
+
+@media print {
+  @page {
+    size: 7cm 5cm;
+    margin: 0;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .screen-layout,
+  .print-area {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .sticker-grid {
+    display: block !important;
+    gap: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .sticker-wrap {
+    display: block;
+    width: 7cm;
+    height: 5cm;
+    margin: 0 !important;
+    padding: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .sticker-wrap:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .sticker {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    transform: none !important;
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
