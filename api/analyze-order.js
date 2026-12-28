@@ -1,5 +1,5 @@
 const GEMINI_URL =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 
 const PROMPT = `你是叫貨單辨識器。只根據檔案（照片或 PDF）中「電腦列印」的內容輸出 JSON，不要輸出任何 JSON 以外的文字。
 
