@@ -16,6 +16,9 @@ export function cleanItemName(name) {
   text = text.replace(/[（(][\s\S]*$/g, "");
   text = text.replace(/[）)]/g, "");
   text = text.replace(/(\d+)\s*人/g, "$1入");
+  text = text.replace(/[糕高]貴館禮/g, "糕貴餡禮");
+  text = text.replace(/宮廷[賣實]盒/g, "宮廷寶盒");
+  if (/人\s*氣\s*餡\s*禮\s*12入/.test(text)) return "人氣餡禮12入";
   return text.replace(/\s+/g, " ").trim();
 }
 
