@@ -20,6 +20,9 @@ const LINE = 1.1;
 const EXPIRY_RATIO = 0.5;
 const EXPIRY_LINE = 1.15;
 const BLANK_EM = 5.5;
+const DEFECT_RATIO = 0.5;
+const DEFECT_LINE = 1.15;
+const MIN_DEFECT = 8;
 const MIN_HEADER = 10;
 const MIN_ITEM = 8;
 
@@ -48,6 +51,12 @@ export function headerParts(sticker) {
 
 export function itemLabel(item) {
   return `${simplifyItemName(item.name)}*${item.quantity}`;
+}
+
+export const DEFECT_LABEL = "（瑕疵盒）";
+
+function defectSize(itemSize) {
+  return Math.max(MIN_DEFECT, itemSize * DEFECT_RATIO);
 }
 
 export function expiryLabel(item) {
@@ -86,7 +95,9 @@ export function computeStickerLayout(sticker) {
     Math.min((HEADER_INNER_H * 0.96) / LINE, (INNER_W * SAFE) / (sideEm * 2 + 0.5))
   );
   const slotH = (ITEMS_INNER_H - Math.max(0, count - 1)) / count;
-  const perSlotEm = LINE + (isTaichung ? EXPIRY_RATIO * EXPIRY_LINE : 0);
+  const hasDefect = items.some((entry) => entry.isDefective);
+  const perSlotEm =
+    LINE + (isTaichung ? EXPIRY_RATIO * EXPIRY_LINE : 0) + (hasDefect ? DEFECT_RATIO * DEFECT_LINE : 0);
   let item = (slotH * (isSingle ? 0.96 : 0.9)) / perSlotEm;
 
   for (const entry of items) {
@@ -99,6 +110,7 @@ export function computeStickerLayout(sticker) {
     header: round1(header),
     item: round1(item),
     expiry: round1(Math.max(7, item * EXPIRY_RATIO)),
+    defect: round1(defectSize(item)),
   };
 }
 
@@ -121,6 +133,14 @@ function applyItemSize(article, size) {
   article.querySelectorAll(".expiry-line").forEach((line) => {
     line.style.fontSize = `${expiry}px`;
   });
+  article.querySelectorAll(".defect-line").forEach((line) => {
+    line.style.fontSize = `${defectSize(size)}px`;
+  });
+}
+
+function blockOverflows(block) {
+  const content = [...block.children].reduce((sum, child) => sum + child.offsetHeight, 0);
+  return content > block.clientHeight + 0.5;
 }
 
 export function fitStickerFonts(article, layout) {
@@ -138,8 +158,12 @@ export function fitStickerFonts(article, layout) {
 
   let item = layout.item;
   applyItemSize(article, item);
-  const contentLines = [...article.querySelectorAll(".item-line, .expiry-line")];
-  while (item > MIN_ITEM && contentLines.some(lineOverflows)) {
+  const contentLines = [...article.querySelectorAll(".item-line, .expiry-line, .defect-line")];
+  const defectBlocks = [...article.querySelectorAll(".defect-line")].map((line) => line.parentElement);
+  while (
+    item > MIN_ITEM &&
+    (contentLines.some(lineOverflows) || defectBlocks.some(blockOverflows))
+  ) {
     item -= 0.4;
     applyItemSize(article, item);
   }
@@ -148,5 +172,6 @@ export function fitStickerFonts(article, layout) {
     header: round1(header),
     item: round1(item),
     expiry: round1(Math.max(7, item * EXPIRY_RATIO)),
+    defect: round1(defectSize(item)),
   };
 }

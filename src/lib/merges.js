@@ -5,7 +5,7 @@ import { boxMeta, recalculateStickerType, simplifyItemName } from "./packing.js"
 
 function itemKey(store, item) {
   const expiry = store === "台中" ? String(item.expiryDate || "") : "";
-  return `${simplifyItemName(item.name)}\u0000${expiry}`;
+  return `${simplifyItemName(item.name)}\u0000${expiry}\u0000${item.isDefective ? 1 : 0}`;
 }
 
 function sumItems(store, parts) {

@@ -1,4 +1,4 @@
-import { cleanItemName } from "./packing.js";
+import { cleanItemName, isDefectiveItem } from "./packing.js";
 
 let seq = 0;
 
@@ -46,6 +46,7 @@ export function hydrateOrder(data, fileName, id = uid("order")) {
       ...(group?.mergeGroup != null ? { mergeGroup: group.mergeGroup } : {}),
       items: (Array.isArray(group?.items) && group.items.length ? group.items : [{}]).map((item) => ({
         id: uid("item"),
+        isDefective: isDefectiveItem(item),
         name: cleanItemName(item?.name),
         expiryDate: String(item?.expiryDate || ""),
         quantity: Number(item?.quantity) || 0,

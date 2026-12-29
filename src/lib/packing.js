@@ -6,6 +6,14 @@ export function foldWidth(text) {
     .replace(/[\uff01-\uff5e]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
 }
 
+export function hasDefectMark(name) {
+  return /瑕\s*疵\s*盒/.test(String(name || ""));
+}
+
+export function isDefectiveItem(item) {
+  return item?.isDefective === true || hasDefectMark(item?.name);
+}
+
 export function cleanItemName(name) {
   let text = foldWidth(name).trim();
   let previous = "";
@@ -19,8 +27,11 @@ export function cleanItemName(name) {
   text = text.replace(/[糕高]貴館禮/g, "糕貴餡禮");
   text = text.replace(/宮廷[賣實]盒/g, "宮廷寶盒");
   text = text.replace(/牛乳餅/g, "牛軋餅");
+  text = text.replace(/瑕\s*疵\s*盒/g, "");
+  if (/宮\s*廷\s*寶\s*盒/.test(text)) return "宮廷寶盒";
   if (/人\s*氣\s*餡\s*禮\s*12入/.test(text)) return "人氣餡禮12入";
-  return text.replace(/\s+/g, " ").trim();
+  text = text.replace(/\s+/g, " ").trim();
+  return text || (hasDefectMark(name) ? "瑕疵盒" : text);
 }
 
 export function simplifyItemName(name) {
@@ -103,6 +114,7 @@ function cloneItems(items) {
   return (items || [])
     .map((item, index) => ({
       ...item,
+      isDefective: isDefectiveItem(item),
       name: String(item?.name || "").trim(),
       expiryDate: String(item?.expiryDate || ""),
       quantity: Math.max(0, Math.round(Number(item?.quantity) || 0)),

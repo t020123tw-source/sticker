@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import {
+  DEFECT_LABEL,
   STICKER_W,
   computeStickerLayout,
   expiryLabel,
@@ -105,6 +106,11 @@ export default function StickerCard({
                 <div className="item-line" style={{ fontSize: layout.item }}>
                   {itemLabel(item)}
                 </div>
+                {item.isDefective ? (
+                  <div className="defect-line" style={{ fontSize: layout.defect }}>
+                    {DEFECT_LABEL}
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>

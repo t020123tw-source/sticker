@@ -214,6 +214,17 @@ textarea {
   text-align: left;
 }
 
+.sticker .defect-line {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  line-height: 1.15;
+  font-weight: 900;
+  text-align: right;
+}
+
 .sticker .expiry-blank {
   display: inline-block;
   width: 5.5em;
