@@ -39,9 +39,69 @@ export function parseMinPerBox(value) {
   return Math.round(n);
 }
 
+const SPEC_BOX_SIZE = { 6: 21, 9: 16, 12: 14 };
+
+function specOf(name) {
+  const text = cleanItemName(name).replace(/\s+/g, "");
+  const match = text.match(/(?:^|[^\d])(6|9|12)入/);
+  return match ? Number(match[1]) : 0;
+}
+
+function hasValue(value) {
+  return value !== undefined && value !== null && value !== "";
+}
+
+function firstValue(...values) {
+  return values.find(hasValue);
+}
+
+function storedBoxSize(source) {
+  return parseMinPerBox(source?.minPerBox) || parseMinPerBox(source?.boxSize);
+}
+
+// 取出裝箱相關屬性；缺少的欄位依序由後面的來源補上
+export function boxMeta(...sources) {
+  const list = sources.filter(Boolean);
+  const field = (key) => firstValue(...list.map((source) => source[key]));
+  const categoryCode = String(firstValue(field("categoryCode"), field("category")) ?? "");
+  const minPerBox = list.map(storedBoxSize).find((size) => size > 0) || 0;
+  const boxSize = list.map((source) => parseMinPerBox(source.boxSize)).find((size) => size > 0) || minPerBox;
+  return {
+    categoryCode,
+    category: String(firstValue(field("category"), categoryCode) ?? ""),
+    minPerBox,
+    boxSize,
+    mergeGroup: String(firstValue(field("mergeGroup"), categoryCode) ?? ""),
+  };
+}
+
+function boxThreshold(items, owner) {
+  if (!items.length) return 0;
+  const specs = items.map((item) => specOf(item.name));
+  if (specs[0] && specs.every((spec) => spec === specs[0])) return SPEC_BOX_SIZE[specs[0]];
+
+  const fallback = storedBoxSize(owner);
+  const sizes = items.map((item) => storedBoxSize(item) || (hasOwnBoxSize(item) ? 0 : fallback));
+  return Math.max(0, ...sizes);
+}
+
+function hasOwnBoxSize(item) {
+  return hasValue(item?.minPerBox) || hasValue(item?.boxSize);
+}
+
+export function recalculateStickerType(sticker) {
+  const items = sticker?.items || [];
+  const total = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+  const threshold = boxThreshold(items, sticker);
+  const isFull = threshold > 0 && total >= threshold;
+  const type = isFull ? "full" : "loose";
+  return { ...sticker, isFull, type, zone: type, boxType: type };
+}
+
 function cloneItems(items) {
   return (items || [])
     .map((item, index) => ({
+      ...item,
       name: String(item?.name || "").trim(),
       expiryDate: String(item?.expiryDate || ""),
       quantity: Math.max(0, Math.round(Number(item?.quantity) || 0)),
@@ -50,8 +110,11 @@ function cloneItems(items) {
     .filter((item) => item.name && item.quantity > 0);
 }
 
-function toPlain(item, quantity) {
+function toPlain(item, quantity, meta) {
+  const { index, ...rest } = item;
   return {
+    ...rest,
+    ...boxMeta(rest, meta),
     name: item.name,
     expiryDate: item.expiryDate,
     quantity,
@@ -59,15 +122,17 @@ function toPlain(item, quantity) {
 }
 
 export function packGroup(group) {
-  const minPerBox = parseMinPerBox(group?.minPerBox);
   const remaining = cloneItems(group?.items);
   if (remaining.length === 0) return [];
+  const meta = boxMeta(group, { mergeGroup: group?.categoryCode || group?.id });
+  const minPerBox = boxThreshold(remaining, group);
+  const plain = (item, quantity) => toPlain(item, quantity, meta);
 
   if (minPerBox <= 0) {
     return [
       {
         boxType: "loose",
-        items: remaining.map((item) => toPlain(item, item.quantity)),
+        items: remaining.map((item) => plain(item, item.quantity)),
       },
     ];
   }
@@ -80,7 +145,7 @@ export function packGroup(group) {
     guard += 1;
     const pure = remaining.find((item) => item.quantity >= minPerBox);
     if (pure) {
-      boxes.push({ boxType: "full", items: [toPlain(pure, minPerBox)] });
+      boxes.push({ boxType: "full", items: [plain(pure, minPerBox)] });
       pure.quantity -= minPerBox;
       continue;
     }
@@ -96,7 +161,7 @@ export function packGroup(group) {
       if (need === 0) break;
       const take = Math.min(donor.quantity, need);
       if (take <= 0) continue;
-      boxItems.push(toPlain(donor, take));
+      boxItems.push(plain(donor, take));
       donor.quantity -= take;
       need -= take;
     }
@@ -107,7 +172,7 @@ export function packGroup(group) {
   const looseItems = remaining
     .filter((item) => item.quantity > 0)
     .sort((a, b) => a.index - b.index)
-    .map((item) => toPlain(item, item.quantity));
+    .map((item) => plain(item, item.quantity));
 
   if (looseItems.length) boxes.push({ boxType: "loose", items: looseItems });
   return boxes;
@@ -117,8 +182,9 @@ export function packOrder(order) {
   const stickers = [];
   for (const group of order?.groups || []) {
     const packed = packGroup(group);
+    const meta = boxMeta(group, { mergeGroup: group?.categoryCode || group?.id });
     packed.forEach((box, boxIndex) => {
-      stickers.push({
+      stickers.push(recalculateStickerType({
         // 散箱每個類別最多一張，id 不帶序號，數量修改後合併關係才不會失效
         id:
           box.boxType === "loose"
@@ -127,11 +193,9 @@ export function packOrder(order) {
         orderId: order.id,
         storeShortName: order.storeShortName || "",
         deliveryDate: order.deliveryDate || "",
-        categoryCode: String(group.categoryCode ?? ""),
-        minPerBox: parseMinPerBox(group.minPerBox),
-        boxType: box.boxType,
+        ...meta,
         items: box.items,
-      });
+      }));
     });
   }
   return stickers;

@@ -41,6 +41,9 @@ export function hydrateOrder(data, fileName, id = uid("order")) {
       id: uid("group"),
       categoryCode: String(group?.categoryCode ?? ""),
       minPerBox: Number(group?.minPerBox) || 0,
+      ...(group?.category != null ? { category: group.category } : {}),
+      ...(group?.boxSize != null ? { boxSize: group.boxSize } : {}),
+      ...(group?.mergeGroup != null ? { mergeGroup: group.mergeGroup } : {}),
       items: (Array.isArray(group?.items) && group.items.length ? group.items : [{}]).map((item) => ({
         id: uid("item"),
         name: cleanItemName(item?.name),

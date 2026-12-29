@@ -8,9 +8,8 @@ function storeKey(sticker) {
 }
 
 function boxLabel(sticker) {
-  if (sticker.boxType === "full") return "滿箱";
-  if (sticker.boxType === "merged") return "合併";
-  return "零數";
+  const label = sticker.zone === "full" ? "滿箱" : "零數";
+  return sticker.merged ? `${label}（合併）` : label;
 }
 
 function sumQty(sticker) {

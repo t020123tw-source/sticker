@@ -1,4 +1,4 @@
-import { simplifyItemName } from "./packing.js";
+import { boxMeta, recalculateStickerType, simplifyItemName } from "./packing.js";
 
 // 以操作紀錄（合併 / 拆開）重播在原始貼紙上，補辨識進來的新貼紙會自動加入。
 // 每張貼紙記錄 parts：每一份是原始貼紙裡的一個品項，拆開時用來還原來源。
@@ -13,52 +13,46 @@ function sumItems(store, parts) {
   for (const part of parts) {
     const key = itemKey(store, part.item);
     const existing = byKey.get(key);
-    if (existing) existing.quantity += Number(part.item.quantity || 0);
-    else byKey.set(key, { ...part.item, quantity: Number(part.item.quantity || 0) });
+    if (existing) {
+      existing.quantity += Number(part.item.quantity || 0);
+      Object.assign(existing, boxMeta(existing, part.item));
+    } else byKey.set(key, { ...part.item, quantity: Number(part.item.quantity || 0) });
   }
   return [...byKey.values()];
 }
 
-function baseZone(sticker) {
-  return sticker.boxType === "full" ? "full" : "loose";
-}
-
 function fromBase(sticker) {
-  const parts = sticker.items.map((item, index) => ({
+  const base = { ...sticker, ...boxMeta(sticker, ...sticker.items) };
+  const items = sticker.items.map((item) => ({ ...item, ...boxMeta(item, base) }));
+  base.items = items;
+  const parts = items.map((item, index) => ({
     id: `${sticker.id}#${index}`,
-    base: sticker,
+    base,
     item,
   }));
-  return { ...sticker, zone: baseZone(sticker), parts, merged: false };
+  return recalculateStickerType({ ...base, parts, merged: false });
 }
 
-function build(id, head, parts, { zone, merged }) {
-  const items = merged ? sumItems(head.storeShortName, parts) : parts.map((part) => part.item);
-  return {
+function build(id, head, parts, merged) {
+  const items = merged ? sumItems(head.storeShortName, parts) : parts.map((part) => ({ ...part.item }));
+  return recalculateStickerType({
     ...head,
+    ...boxMeta(head, ...items),
     id,
     items,
     parts,
-    zone,
     merged,
-    boxType: merged ? "merged" : zone === "full" ? "full" : "loose",
     partIds: [...new Set(parts.map((part) => part.base.id))],
-  };
+  });
 }
 
 function restored(parts) {
   const head = parts[0].base;
   if (parts.length > 1) {
-    return build(parts.map((part) => part.id).join("+"), head, parts, {
-      zone: parts.some((part) => part.base.boxType === "full") ? "full" : "loose",
-      merged: true,
-    });
+    return build(parts.map((part) => part.id).join("+"), head, parts, true);
   }
   const whole = head.items.length === 1;
-  return build(whole ? head.id : parts[0].id, head, parts, {
-    zone: whole ? baseZone(head) : "loose",
-    merged: false,
-  });
+  return build(whole ? head.id : parts[0].id, head, parts, false);
 }
 
 export function canSplit(sticker) {
@@ -82,10 +76,7 @@ function applyOperation(stickers, op) {
     const target = stickers.find((sticker) => sticker.id === op.targetId);
     if (!source || !target || source === target) return stickers;
     if ((source.storeShortName || "") !== (target.storeShortName || "")) return stickers;
-    const merged = build(op.id, target, [...target.parts, ...source.parts], {
-      zone: target.zone,
-      merged: true,
-    });
+    const merged = build(op.id, target, [...target.parts, ...source.parts], true);
     return stickers
       .filter((sticker) => sticker !== source)
       .map((sticker) => (sticker === target ? merged : sticker));

@@ -36,7 +36,7 @@ export default function App() {
     [stickers]
   );
   const fullCount = stickers.filter((sticker) => sticker.zone === "full").length;
-  const mergedCount = stickers.filter((sticker) => sticker.boxType === "merged").length;
+  const mergedCount = stickers.filter((sticker) => sticker.merged).length;
   const readyOrders = orders.filter((order) => !order.pending && !order.error);
   const failedOrders = orders.filter((order) => order.error);
   const storeCount = new Set(readyOrders.map((order) => order.storeShortName || "未填門市")).size;
