@@ -3,7 +3,7 @@ import { simplifyItemName } from "./packing.js";
 // 先用估算字寬給初始字級，再用 DOM 的 scrollWidth / clientWidth 微調，
 // 讓預覽與列印都能單行顯示且不溢出。貼紙總高 5cm：上 1/3 門市日期，下 2/3 商品。
 const CM = 96 / 2.54;
-const STICKER_W = 7 * CM;
+export const STICKER_W = 7 * CM;
 const STICKER_H = 5 * CM;
 const PAD_X = 0.28 * CM;
 const HEADER_H = STICKER_H / 3;

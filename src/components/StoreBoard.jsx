@@ -84,6 +84,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
         dimmed={dragId === sticker.id}
         onUnmerge={canSplit(sticker) ? () => onUnmerge(sticker.id) : undefined}
         wrapperProps={dropProps(sticker)}
+        preview
       />
     );
   }
@@ -145,7 +146,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
         把任一張貼紙拖到同一間門市的另一張貼紙上放開即可合併，相同品項會自動加總數量。雙擊貼紙或按右上角「拆開」即可拆回。
       </p>
 
-      <div className="card mb-4 p-5">
+      <div className="card mb-4 p-3 sm:p-4">
         <h2 className="mb-3 text-base font-black text-stone-900">
           {current}・滿箱貼紙
           <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
@@ -153,7 +154,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
           </span>
         </h2>
         {fullStickers.length ? (
-          <div className="sticker-grid">
+          <div className="preview-grid">
             {fullStickers.map(renderSticker)}
           </div>
         ) : (
@@ -161,7 +162,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
         )}
       </div>
 
-      <div className="rounded-2xl border-2 border-dashed border-stone-300 bg-white/50 p-5">
+      <div className="rounded-2xl border-2 border-dashed border-stone-300 bg-white/50 p-3 sm:p-4">
         <h2 className="mb-4 text-base font-black text-stone-900">
           {current}・零數 / 未滿箱貼紙區
           <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700">
@@ -169,7 +170,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
           </span>
         </h2>
         {looseStickers.length ? (
-          <div className="sticker-grid">
+          <div className="preview-grid">
             {looseStickers.map(renderSticker)}
           </div>
         ) : (

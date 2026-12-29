@@ -64,6 +64,45 @@ textarea {
   margin: 0;
 }
 
+/* 螢幕預覽專用網格；列印使用 .print-only.sticker-grid */
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .preview-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .preview-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.preview-grid .sticker-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  max-width: 7cm;
+  justify-self: center;
+}
+
+.preview-frame {
+  width: 100%;
+  aspect-ratio: 7 / 5;
+}
+
+.preview-frame > .sticker {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
 /* 貼紙本體：7cm × 5cm，字級由 StickerCard 依內容計算後以 inline style 指定 */
 .sticker {
   width: 7cm;

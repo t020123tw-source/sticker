@@ -196,7 +196,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-paper text-stone-900">
       <header className="no-print border-b border-stone-200/80 bg-white/70 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4 sm:px-6 lg:max-w-[1480px]">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand text-base font-black text-white shadow-sm">
             三統
           </div>
@@ -207,7 +207,7 @@ export default function App() {
         </div>
       </header>
 
-      <div className="screen-layout mx-auto max-w-6xl px-4 py-5 sm:px-6">
+      <div className="screen-layout mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:max-w-[1480px]">
         <section className="no-print mb-6">
           <label
             className={`block cursor-pointer rounded-3xl border-2 border-dashed px-5 py-10 text-center transition sm:py-12 ${

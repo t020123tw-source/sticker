@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import {
+  STICKER_W,
   computeStickerLayout,
   expiryLabel,
   fitStickerFonts,
@@ -23,12 +24,28 @@ export default function StickerCard({
   dimmed = false,
   onUnmerge,
   wrapperProps,
+  preview = false,
 }) {
   const isTaichung = sticker.storeShortName === "台中";
   const header = headerParts(sticker);
   const articleRef = useRef(null);
   const estimated = computeStickerLayout(sticker);
   const [layout, setLayout] = useState(estimated);
+  const frameRef = useRef(null);
+  const [scale, setScale] = useState(1);
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    if (!preview || !frame) return undefined;
+    const update = () => {
+      const width = frame.clientWidth;
+      if (width > 0) setScale(Math.min(1, width / STICKER_W));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [preview]);
 
   useLayoutEffect(() => {
     setLayout(estimated);
@@ -52,16 +69,21 @@ export default function StickerCard({
   return (
     <figure className="sticker-wrap" {...wrapperProps}>
       {caption ? (
-        <figcaption className="no-print mb-1.5 flex min-h-[1.75rem] items-center pr-16 text-xs font-bold text-stone-500">
+        <figcaption className="no-print mb-1.5 flex min-h-[1.75rem] flex-1 items-end text-[11px] font-bold leading-snug text-stone-500">
           {caption}
         </figcaption>
       ) : null}
       <div
-        className={`relative rounded-[12px] transition duration-150 ${
+        ref={frameRef}
+        className={`relative rounded-[12px] transition duration-150 ${preview ? "preview-frame" : ""} ${
           highlight ? "z-10 scale-105 ring-4 ring-amber-400 ring-offset-2 ring-offset-white" : ""
         } ${dimmed ? "opacity-40" : ""}`}
       >
-        <article ref={articleRef} className={`sticker${sticker.items.length === 1 ? " sticker-single" : ""}`}>
+        <article
+          ref={articleRef}
+          className={`sticker${sticker.items.length === 1 ? " sticker-single" : ""}`}
+          style={preview ? { transform: `scale(${scale})`, transformOrigin: "top left" } : undefined}
+        >
           <div className="store-line" style={{ fontSize: layout.header }}>
             <div className="header-cell">
               <span>{header.store}</span>
@@ -86,7 +108,7 @@ export default function StickerCard({
           <button
             type="button"
             title={sticker.items.length > 1 ? "拆成一個商品一張貼紙" : "還原成合併前的貼紙"}
-            className="btn btn-sm split-btn no-print absolute bottom-full right-0 mb-1.5"
+            className="btn btn-sm split-btn no-print absolute bottom-full right-0 z-10 mb-1"
             onClick={onUnmerge}
             onDoubleClick={(event) => event.stopPropagation()}
           >
