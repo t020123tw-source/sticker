@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import StickerCard from "./components/StickerCard.jsx";
 import StoreBoard from "./components/StoreBoard.jsx";
 import { ACCEPT, fileToPayload, isPdfFile, isSupportedFile } from "./lib/imageFile.js";
-import { applyMerges, mergeStickers, undoLastMerge } from "./lib/merges.js";
+import { applyMerges, mergeStickers, splitSticker } from "./lib/merges.js";
 import { hydrateOrder, uid } from "./lib/orders.js";
 import { buildBaseStickers, sortStickers } from "./lib/packing.js";
 
@@ -35,7 +35,7 @@ export default function App() {
     () => new Map(stickers.map((sticker, index) => [sticker.id, index])),
     [stickers]
   );
-  const fullCount = stickers.filter((sticker) => sticker.boxType === "full").length;
+  const fullCount = stickers.filter((sticker) => sticker.zone === "full").length;
   const mergedCount = stickers.filter((sticker) => sticker.boxType === "merged").length;
   const readyOrders = orders.filter((order) => !order.pending && !order.error);
   const failedOrders = orders.filter((order) => order.error);
@@ -55,9 +55,8 @@ export default function App() {
     setMerges((current) => mergeStickers(current, sourceId, targetId));
   }
 
-  function handleUnmerge(mergeId) {
-    const aliveIds = new Set(baseStickers.map((sticker) => sticker.id));
-    setMerges((current) => undoLastMerge(current, mergeId, aliveIds));
+  function handleUnmerge(stickerId) {
+    setMerges((current) => splitSticker(current, stickerId));
   }
 
   async function handlePrint() {

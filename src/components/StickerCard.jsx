@@ -78,9 +78,10 @@ export default function StickerCard({
         {onUnmerge ? (
           <button
             type="button"
-            title="拆出最後一次併入的貼紙"
-            className="btn btn-sm no-print absolute bottom-full right-0 mb-1.5"
+            title={sticker.items.length > 1 ? "拆成一個商品一張貼紙" : "還原成合併前的貼紙"}
+            className="btn btn-sm split-btn no-print absolute bottom-full right-0 mb-1.5"
             onClick={onUnmerge}
+            onDoubleClick={(event) => event.stopPropagation()}
           >
             拆開
           </button>

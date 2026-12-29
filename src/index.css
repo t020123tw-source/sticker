@@ -162,6 +162,21 @@ textarea {
       0 6px 16px rgba(28, 25, 23, 0.08);
   }
 
+  .split-btn {
+    transition: opacity 150ms;
+  }
+
+  @media (hover: hover) {
+    .split-btn {
+      opacity: 0;
+    }
+
+    .sticker-wrap:hover .split-btn,
+    .sticker-wrap:focus-within .split-btn {
+      opacity: 1;
+    }
+  }
+
   .print-only {
     position: absolute;
     left: -10000px;

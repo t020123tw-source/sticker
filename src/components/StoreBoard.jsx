@@ -1,6 +1,6 @@
 import { useState } from "react";
 import StickerCard from "./StickerCard.jsx";
-import { isMergeable } from "../lib/merges.js";
+import { canSplit } from "../lib/merges.js";
 import { storeRank } from "../lib/packing.js";
 
 function storeKey(sticker) {
@@ -9,7 +9,7 @@ function storeKey(sticker) {
 
 function boxLabel(sticker) {
   if (sticker.boxType === "full") return "滿箱";
-  if (sticker.boxType === "merged") return `合併 ${sticker.partIds.length} 張`;
+  if (sticker.boxType === "merged") return "合併";
   return "零數";
 }
 
@@ -30,8 +30,8 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
   const inStore = stickers
     .filter((sticker) => storeKey(sticker) === current)
     .sort((a, b) => printIndex.get(a.id) - printIndex.get(b.id));
-  const fullStickers = inStore.filter((sticker) => sticker.boxType === "full");
-  const looseStickers = inStore.filter(isMergeable);
+  const fullStickers = inStore.filter((sticker) => sticker.zone === "full");
+  const looseStickers = inStore.filter((sticker) => sticker.zone !== "full");
 
   function caption(sticker) {
     return `${boxLabel(sticker)} · 合計 ${sumQty(sticker)} · 列印第 ${printIndex.get(sticker.id) + 1} 張`;
@@ -45,7 +45,8 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
   function dropProps(sticker) {
     return {
       draggable: true,
-      className: "sticker-wrap cursor-grab active:cursor-grabbing",
+      className: "sticker-wrap cursor-grab select-none active:cursor-grabbing",
+      onDoubleClick: canSplit(sticker) ? () => onUnmerge(sticker.id) : undefined,
       onDragStart: (event) => {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", sticker.id);
@@ -73,6 +74,20 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
     };
   }
 
+  function renderSticker(sticker) {
+    return (
+      <StickerCard
+        key={sticker.id}
+        sticker={sticker}
+        caption={caption(sticker)}
+        highlight={overId === sticker.id && dragId !== sticker.id}
+        dimmed={dragId === sticker.id}
+        onUnmerge={canSplit(sticker) ? () => onUnmerge(sticker.id) : undefined}
+        wrapperProps={dropProps(sticker)}
+      />
+    );
+  }
+
   if (stores.length === 0) return null;
 
   return (
@@ -85,7 +100,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
         >
           {stores.map((store) => {
             const all = stickers.filter((sticker) => storeKey(sticker) === store);
-            const full = all.filter((sticker) => sticker.boxType === "full").length;
+            const full = all.filter((sticker) => sticker.zone === "full").length;
             const active = store === current;
             return (
               <button
@@ -126,6 +141,10 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
         </div>
       </div>
 
+      <p className="mb-3 text-xs font-medium text-stone-500">
+        把任一張貼紙拖到同一間門市的另一張貼紙上放開即可合併，相同品項會自動加總數量。雙擊貼紙或按右上角「拆開」即可拆回。
+      </p>
+
       <div className="card mb-4 p-5">
         <h2 className="mb-3 text-base font-black text-stone-900">
           {current}・滿箱貼紙
@@ -135,9 +154,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
         </h2>
         {fullStickers.length ? (
           <div className="sticker-grid">
-            {fullStickers.map((sticker) => (
-              <StickerCard key={sticker.id} sticker={sticker} caption={caption(sticker)} />
-            ))}
+            {fullStickers.map(renderSticker)}
           </div>
         ) : (
           <p className="text-sm font-medium text-stone-400">這間門市沒有滿箱貼紙。</p>
@@ -145,28 +162,15 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
       </div>
 
       <div className="rounded-2xl border-2 border-dashed border-stone-300 bg-white/50 p-5">
-        <h2 className="text-base font-black text-stone-900">
+        <h2 className="mb-4 text-base font-black text-stone-900">
           {current}・零數 / 未滿箱貼紙區
           <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700">
             共 {looseStickers.length} 張
           </span>
         </h2>
-        <p className="mb-4 mt-1 text-xs font-medium text-stone-500">
-          把一張零數貼紙拖到另一張上面放開，就會合併成同一張貼紙，商品依序往下疊加。合併後可按右上角「拆開」退回上一步。
-        </p>
         {looseStickers.length ? (
           <div className="sticker-grid">
-            {looseStickers.map((sticker) => (
-              <StickerCard
-                key={sticker.id}
-                sticker={sticker}
-                caption={caption(sticker)}
-                highlight={overId === sticker.id && dragId !== sticker.id}
-                dimmed={dragId === sticker.id}
-                onUnmerge={sticker.boxType === "merged" ? () => onUnmerge(sticker.id) : undefined}
-                wrapperProps={dropProps(sticker)}
-              />
-            ))}
+            {looseStickers.map(renderSticker)}
           </div>
         ) : (
           <p className="text-sm font-medium text-stone-400">這間門市沒有零數貼紙。</p>
