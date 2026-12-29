@@ -39,8 +39,11 @@ export function textEm(text) {
   return width;
 }
 
-export function headerLabel(sticker) {
-  return `${sticker.storeShortName || "—"} | ${sticker.deliveryDate || "—"}`;
+export function headerParts(sticker) {
+  return {
+    store: sticker.storeShortName || "—",
+    date: sticker.deliveryDate || "—",
+  };
 }
 
 export function itemLabel(item) {
@@ -75,9 +78,12 @@ export function computeStickerLayout(sticker) {
   const count = items.length;
   const isSingle = count === 1;
 
+  const { store, date } = headerParts(sticker);
+  // 三欄 1fr auto 1fr：兩側各佔較寬那一側的字寬，中間分隔線佔 0.5em
+  const sideEm = Math.max(1, textEm(store), textEm(date));
   const header = Math.max(
     MIN_HEADER,
-    Math.min((HEADER_INNER_H * 0.96) / LINE, widthCap(headerLabel(sticker)))
+    Math.min((HEADER_INNER_H * 0.96) / LINE, (INNER_W * SAFE) / (sideEm * 2 + 0.5))
   );
   const slotH = (ITEMS_INNER_H - Math.max(0, count - 1)) / count;
   const perSlotEm = LINE + (isTaichung ? EXPIRY_RATIO * EXPIRY_LINE : 0);
@@ -100,6 +106,13 @@ function lineOverflows(line) {
   return line.scrollWidth > line.clientWidth + 0.5;
 }
 
+function headerOverflows(headerEl) {
+  return [...headerEl.querySelectorAll(".header-cell")].some((cell) => {
+    const text = cell.firstElementChild;
+    return text && text.offsetWidth > cell.clientWidth;
+  });
+}
+
 function applyItemSize(article, size) {
   const expiry = Math.max(7, size * EXPIRY_RATIO);
   article.querySelectorAll(".item-line").forEach((line) => {
@@ -117,7 +130,7 @@ export function fitStickerFonts(article, layout) {
   let header = layout.header;
   if (headerEl) {
     headerEl.style.fontSize = `${header}px`;
-    while (header > MIN_HEADER && lineOverflows(headerEl)) {
+    while (header > MIN_HEADER && headerOverflows(headerEl)) {
       header -= 0.4;
       headerEl.style.fontSize = `${header}px`;
     }

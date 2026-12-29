@@ -3,7 +3,7 @@ import {
   computeStickerLayout,
   expiryLabel,
   fitStickerFonts,
-  headerLabel,
+  headerParts,
   itemLabel,
 } from "../lib/stickerLayout.js";
 
@@ -25,6 +25,7 @@ export default function StickerCard({
   wrapperProps,
 }) {
   const isTaichung = sticker.storeShortName === "台中";
+  const header = headerParts(sticker);
   const articleRef = useRef(null);
   const estimated = computeStickerLayout(sticker);
   const [layout, setLayout] = useState(estimated);
@@ -62,7 +63,13 @@ export default function StickerCard({
       >
         <article ref={articleRef} className={`sticker${sticker.items.length === 1 ? " sticker-single" : ""}`}>
           <div className="store-line" style={{ fontSize: layout.header }}>
-            {headerLabel(sticker)}
+            <div className="header-cell">
+              <span>{header.store}</span>
+            </div>
+            <span className="header-divider" aria-hidden="true" />
+            <div className="header-cell">
+              <span>{header.date}</span>
+            </div>
           </div>
           <div className="items">
             {sticker.items.map((item, itemIndex) => (

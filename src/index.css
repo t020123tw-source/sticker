@@ -85,10 +85,10 @@ textarea {
 }
 
 .sticker .store-line {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   flex: 0 0 calc(5cm / 3);
-  align-items: center;
-  justify-content: flex-start;
+  align-items: stretch;
   height: calc(5cm / 3);
   box-sizing: border-box;
   padding: 0.1cm 0.28cm;
@@ -97,7 +97,36 @@ textarea {
   overflow: hidden;
   line-height: 1.1;
   font-weight: 900;
-  text-align: left;
+}
+
+.sticker .header-cell,
+.sticker .header-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sticker .header-divider {
+  width: 0.5em;
+}
+
+.sticker .header-divider::before {
+  content: "";
+  width: 0.1em;
+  min-width: 2px;
+  height: 0.9em;
+  background: #000;
+}
+
+.sticker .header-cell {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sticker .header-cell > span {
+  flex: none;
 }
 
 .sticker .items {
