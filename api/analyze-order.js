@@ -64,6 +64,8 @@ quantity 與 minPerBox 必須是數字。不要省略有列印數量的品項。
 - 若規格被誤判成「人」，例如 9人、6人、12人，請改成 9入、6入、12入。
 - 常見錯字校正：「糕貴館禮」或「高貴館禮」一律改為「糕貴餡禮」；「宮廷賣盒」或「宮廷實盒」一律改為「宮廷寶盒」；「香蔥牛乳餅」一律改為「香蔥牛軋餅」，其他品名中的「牛乳餅」也一律改為「牛軋餅」（例如「咖啡牛乳餅」改為「咖啡牛軋餅」、「椒麻牛乳餅」改為「椒麻牛軋餅」）。
 - 品名包含「宮廷寶盒」時（例如「故宮/101景觀台專用-宮廷寶盒」、「故宮/101觀景台專用-宮廷寶盒」、「故宮宮廷寶盒」，以及錯字校正後的宮廷寶盒），一律只回傳「宮廷寶盒」；若同時有瑕疵盒，回傳「宮廷寶盒(瑕疵盒)」。
+- 以下零食請移除品名後面的規格字樣（如「12入」、「22片」、「/盒」）：雪花餅、綜合濃心捲、花生濃心捲、酥脆肉鬆捲、咖啡牛軋餅、香蔥牛軋餅、椒麻牛軋餅、杏仁千層秒殺酥。例如「雪花餅12入」改為「雪花餅」、「綜合濃心捲12入/盒」改為「綜合濃心捲」、「杏仁千層秒殺酥22片/盒」改為「杏仁千層秒殺酥」。沒有數字規格的寫法（如「咖啡牛軋餅單片」）維持不變。
+- 鳳梨酥（如「黃金鳳梨酥8入」、「黃金鳳梨酥12入」）及其他禮盒的「6入」、「9入」、「12入」等規格必須保留，不可刪除。
 - 品名包含「人氣餡禮12入」時（例如「人氣餡禮12入年年過年上蓋」、「人氣餡禮12入-羊年過年上蓋」、「人氣餡禮12入-一般上蓋」），一律只回傳「人氣餡禮12入」。`;
 
 const ALLOWED_MIME = /^(image\/(png|jpe?g|webp|heic|heif)|application\/pdf)$/i;
@@ -88,6 +90,18 @@ function foldWidth(text) {
     .replace(/[\uff01-\uff5e]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
 }
 
+const SPEC_FREE_SNACK =
+  /(雪花餅|綜合濃心捲|花生濃心捲|酥脆肉鬆捲|咖啡牛軋餅|香蔥牛軋餅|椒麻牛軋餅|杏仁千層秒殺酥)([\s\S]*)$/;
+
+function stripSnackSpec(text) {
+  return text.replace(SPEC_FREE_SNACK, (_, core, rest) => {
+    const kept = rest
+      .replace(/[\s\-_/]*\d+\s*[入片](?:\s*\/?\s*盒裝?)?/g, "")
+      .replace(/\s*\/\s*盒裝?/g, "");
+    return core + kept;
+  });
+}
+
 function cleanItemName(name) {
   let text = foldWidth(name).trim();
   let previous = "";
@@ -104,9 +118,11 @@ function cleanItemName(name) {
   text = text.replace(/瑕\s*疵\s*盒/g, "");
   if (/宮\s*廷\s*寶\s*盒/.test(text)) return "宮廷寶盒";
   if (/人\s*氣\s*餡\s*禮\s*12入/.test(text)) return "人氣餡禮12入";
+  text = stripSnackSpec(text);
   text = text.replace(/\s+/g, " ").trim();
   return text || (/瑕\s*疵\s*盒/.test(String(name || "")) ? "瑕疵盒" : text);
 }
+
 
 function normalizeStore(raw) {
   const name = foldWidth(raw).replace(/\s+/g, "");

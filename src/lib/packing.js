@@ -6,6 +6,18 @@ export function foldWidth(text) {
     .replace(/[\uff01-\uff5e]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
 }
 
+const SPEC_FREE_SNACK =
+  /(雪花餅|綜合濃心捲|花生濃心捲|酥脆肉鬆捲|咖啡牛軋餅|香蔥牛軋餅|椒麻牛軋餅|杏仁千層秒殺酥)([\s\S]*)$/;
+
+function stripSnackSpec(text) {
+  return text.replace(SPEC_FREE_SNACK, (_, core, rest) => {
+    const kept = rest
+      .replace(/[\s\-_/]*\d+\s*[入片](?:\s*\/?\s*盒裝?)?/g, "")
+      .replace(/\s*\/\s*盒裝?/g, "");
+    return core + kept;
+  });
+}
+
 export function hasDefectMark(name) {
   return /瑕\s*疵\s*盒/.test(String(name || ""));
 }
@@ -30,6 +42,7 @@ export function cleanItemName(name) {
   text = text.replace(/瑕\s*疵\s*盒/g, "");
   if (/宮\s*廷\s*寶\s*盒/.test(text)) return "宮廷寶盒";
   if (/人\s*氣\s*餡\s*禮\s*12入/.test(text)) return "人氣餡禮12入";
+  text = stripSnackSpec(text);
   text = text.replace(/\s+/g, " ").trim();
   return text || (hasDefectMark(name) ? "瑕疵盒" : text);
 }
