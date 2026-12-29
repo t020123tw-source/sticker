@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import StickerCard from "./components/StickerCard.jsx";
 import StoreBoard from "./components/StoreBoard.jsx";
 import { ACCEPT, fileToPayload, isPdfFile, isSupportedFile } from "./lib/imageFile.js";
-import { applyMerges, mergeStickers, splitSticker } from "./lib/merges.js";
+import { applyMerges, mergeManyStickers, mergeStickers, splitSticker } from "./lib/merges.js";
 import { hydrateOrder, uid } from "./lib/orders.js";
 import { buildBaseStickers, isPineappleCakeSticker, sortStickers } from "./lib/packing.js";
 
@@ -59,6 +59,10 @@ export default function App() {
 
   function handleMerge(sourceId, targetId) {
     setMerges((current) => mergeStickers(current, sourceId, targetId));
+  }
+
+  function handleMergeMany(ids) {
+    setMerges((current) => mergeManyStickers(current, ids));
   }
 
   function handleUnmerge(stickerId) {
@@ -345,6 +349,7 @@ export default function App() {
               stickers={stickers}
               printIndex={printIndex}
               onMerge={handleMerge}
+              onMergeMany={handleMergeMany}
               onUnmerge={handleUnmerge}
             />
           )}

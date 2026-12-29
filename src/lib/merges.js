@@ -98,6 +98,19 @@ export function mergeStickers(operations, sourceId, targetId) {
   return [...operations, { type: "merge", id: `merge-${operations.length}-${targetId}`, sourceId, targetId }];
 }
 
+export function mergeManyStickers(operations, ids) {
+  const [targetId, ...sourceIds] = [...new Set(ids || [])];
+  let next = operations;
+  let currentId = targetId;
+  for (const sourceId of sourceIds) {
+    const updated = mergeStickers(next, sourceId, currentId);
+    if (updated === next) continue;
+    next = updated;
+    currentId = next[next.length - 1].id;
+  }
+  return next;
+}
+
 export function splitSticker(operations, id) {
   return [...operations, { type: "split", id }];
 }

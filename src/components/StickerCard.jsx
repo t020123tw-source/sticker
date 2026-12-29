@@ -25,6 +25,7 @@ export default function StickerCard({
   onUnmerge,
   wrapperProps,
   preview = false,
+  selected = false,
 }) {
   const isTaichung = sticker.storeShortName === "台中";
   const header = headerParts(sticker);
@@ -76,7 +77,11 @@ export default function StickerCard({
       <div
         ref={frameRef}
         className={`relative rounded-[12px] transition duration-150 ${preview ? "preview-frame" : ""} ${
-          highlight ? "z-10 scale-105 ring-4 ring-amber-400 ring-offset-2 ring-offset-white" : ""
+          highlight
+            ? "z-10 scale-105 ring-4 ring-amber-400 ring-offset-2 ring-offset-white"
+            : selected
+              ? "ring-4 ring-blue-600 ring-offset-2 ring-offset-white"
+              : ""
         } ${dimmed ? "opacity-40" : ""}`}
       >
         <article
@@ -104,12 +109,23 @@ export default function StickerCard({
             ))}
           </div>
         </article>
+        {selected ? (
+          <span
+            aria-hidden="true"
+            className="select-check no-print pointer-events-none absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-sm font-black text-white shadow ring-2 ring-white"
+          >
+            ✓
+          </span>
+        ) : null}
         {onUnmerge ? (
           <button
             type="button"
             title={sticker.items.length > 1 ? "拆成一個商品一張貼紙" : "還原成合併前的貼紙"}
             className="btn btn-sm split-btn no-print absolute bottom-full right-0 z-10 mb-1"
-            onClick={onUnmerge}
+            onClick={(event) => {
+              event.stopPropagation();
+              onUnmerge();
+            }}
             onDoubleClick={(event) => event.stopPropagation()}
           >
             拆開

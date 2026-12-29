@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import StickerCard from "./StickerCard.jsx";
 import { canSplit } from "../lib/merges.js";
 import { storeRank } from "../lib/packing.js";
@@ -16,10 +16,24 @@ function sumQty(sticker) {
   return sticker.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 }
 
-export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge }) {
+const CLICK_DELAY = 220;
+
+export default function StoreBoard({ stickers, printIndex, onMerge, onMergeMany, onUnmerge }) {
   const [activeStore, setActiveStore] = useState(null);
   const [dragId, setDragId] = useState(null);
   const [overId, setOverId] = useState(null);
+  const [selectedStickerIds, setSelectedStickerIds] = useState([]);
+  const pendingClicks = useRef(new Map());
+  const justDragged = useRef(false);
+  const lastToggle = useRef(null);
+
+  useEffect(() => {
+    const pending = pendingClicks.current;
+    return () => {
+      pending.forEach(clearTimeout);
+      pending.clear();
+    };
+  }, []);
 
   const stores = [...new Set(stickers.map(storeKey))].sort(
     (a, b) => storeRank(a) - storeRank(b) || a.localeCompare(b, "zh-Hant")
@@ -30,6 +44,84 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
   const inStore = stickers.filter((sticker) => storeKey(sticker) === current);
   const fullStickers = inStore.filter((sticker) => sticker.zone === "full");
   const looseStickers = inStore.filter((sticker) => sticker.zone !== "full");
+  const inStoreIds = new Set(inStore.map((sticker) => sticker.id));
+  const selectedIds = selectedStickerIds.filter((id) => inStoreIds.has(id));
+
+  useEffect(() => {
+    clearSelection();
+  }, [current]);
+
+  useEffect(() => {
+    setSelectedStickerIds((ids) => {
+      const alive = ids.filter((id) =>
+        stickers.some((sticker) => sticker.id === id && storeKey(sticker) === current)
+      );
+      return alive.length === ids.length ? ids : alive;
+    });
+  }, [stickers, current]);
+
+  function cancelClick(id) {
+    clearTimeout(pendingClicks.current.get(id));
+    pendingClicks.current.delete(id);
+  }
+
+  function clearSelection() {
+    pendingClicks.current.forEach(clearTimeout);
+    pendingClicks.current.clear();
+    lastToggle.current = null;
+    setSelectedStickerIds([]);
+  }
+
+  function switchStore(store) {
+    if (store !== current) clearSelection();
+    setActiveStore(store);
+  }
+
+  function toggleSelect(id) {
+    setSelectedStickerIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  }
+
+  function handleClick(event, sticker) {
+    if (justDragged.current) return;
+    const id = sticker.id;
+    if (!canSplit(sticker)) {
+      toggleSelect(id);
+      return;
+    }
+    // 可拆開的貼紙稍等一下，避免雙擊拆開時誤觸勾選
+    if (event.detail > 1) {
+      cancelClick(id);
+      return;
+    }
+    cancelClick(id);
+    pendingClicks.current.set(
+      id,
+      setTimeout(() => {
+        pendingClicks.current.delete(id);
+        lastToggle.current = { id, at: Date.now() };
+        toggleSelect(id);
+      }, CLICK_DELAY)
+    );
+  }
+
+  function handleSplit(id) {
+    cancelClick(id);
+    onUnmerge(id);
+  }
+
+  function handleDoubleClick(id) {
+    const last = lastToggle.current;
+    // 雙擊間隔較長時，還原第一下已套用的勾選
+    if (last?.id === id && Date.now() - last.at < 600) toggleSelect(id);
+    lastToggle.current = null;
+    handleSplit(id);
+  }
+
+  function mergeSelected() {
+    if (selectedIds.length < 2) return;
+    onMergeMany(selectedIds);
+    clearSelection();
+  }
 
   function caption(sticker) {
     const index = printIndex.get(sticker.id);
@@ -40,14 +132,21 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
   function endDrag() {
     setDragId(null);
     setOverId(null);
+    setTimeout(() => {
+      justDragged.current = false;
+    }, 0);
   }
 
   function dropProps(sticker) {
     return {
       draggable: true,
       className: "sticker-wrap cursor-grab select-none active:cursor-grabbing",
-      onDoubleClick: canSplit(sticker) ? () => onUnmerge(sticker.id) : undefined,
+      "data-selected": selectedIds.includes(sticker.id) ? "true" : undefined,
+      onClick: (event) => handleClick(event, sticker),
+      onDoubleClick: canSplit(sticker) ? () => handleDoubleClick(sticker.id) : undefined,
       onDragStart: (event) => {
+        cancelClick(sticker.id);
+        justDragged.current = true;
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", sticker.id);
         setDragId(sticker.id);
@@ -82,9 +181,10 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
         caption={caption(sticker)}
         highlight={overId === sticker.id && dragId !== sticker.id}
         dimmed={dragId === sticker.id}
-        onUnmerge={canSplit(sticker) ? () => onUnmerge(sticker.id) : undefined}
+        onUnmerge={canSplit(sticker) ? () => handleSplit(sticker.id) : undefined}
         wrapperProps={dropProps(sticker)}
         preview
+        selected={selectedIds.includes(sticker.id)}
       />
     );
   }
@@ -92,7 +192,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
   if (stores.length === 0) return null;
 
   return (
-    <section className="no-print">
+    <section className={`no-print${selectedIds.length >= 2 ? " pb-20" : ""}`}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div
           className="flex flex-wrap gap-1 rounded-2xl bg-stone-200/60 p-1"
@@ -112,7 +212,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
                 className={`rounded-xl px-3.5 py-2 text-sm font-bold transition ${
                   active ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:bg-white/60"
                 }`}
-                onClick={() => setActiveStore(store)}
+                onClick={() => switchStore(store)}
               >
                 {store}
                 <span className="ml-2 text-xs font-medium text-stone-400">
@@ -127,7 +227,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
             type="button"
             className="btn"
             disabled={currentIndex <= 0}
-            onClick={() => setActiveStore(stores[currentIndex - 1])}
+            onClick={() => switchStore(stores[currentIndex - 1])}
           >
             ← 上一間
           </button>
@@ -135,7 +235,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
             type="button"
             className="btn"
             disabled={currentIndex >= stores.length - 1}
-            onClick={() => setActiveStore(stores[currentIndex + 1])}
+            onClick={() => switchStore(stores[currentIndex + 1])}
           >
             下一間 →
           </button>
@@ -143,7 +243,7 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
       </div>
 
       <p className="mb-3 text-xs font-medium text-stone-500">
-        把任一張貼紙拖到同一間門市的另一張貼紙上放開即可合併，相同品項會自動加總數量。雙擊貼紙或按右上角「拆開」即可拆回。
+        單擊貼紙可勾選，勾選 2 張以上後按下方按鈕即可合併；也可以把貼紙拖到同一間門市的另一張貼紙上合併。相同品項會自動加總數量。雙擊貼紙或按右上角「拆開」即可拆回。
       </p>
 
       <div className="card mb-4 p-3 sm:p-4">
@@ -177,6 +277,25 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
           <p className="text-sm font-medium text-stone-400">這間門市沒有零數貼紙。</p>
         )}
       </div>
+
+      {selectedIds.length >= 2 ? (
+        <div
+          role="toolbar"
+          aria-label="選取貼紙操作"
+          className="no-print fixed bottom-5 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-2xl bg-white p-2 shadow-xl ring-1 ring-stone-300"
+        >
+          <button
+            type="button"
+            className="btn whitespace-nowrap bg-blue-600 text-white ring-blue-600 hover:bg-blue-700 hover:ring-blue-700"
+            onClick={mergeSelected}
+          >
+            合併選取的 {selectedIds.length} 張貼紙
+          </button>
+          <button type="button" className="btn btn-sm whitespace-nowrap" onClick={clearSelection}>
+            取消選取
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }
