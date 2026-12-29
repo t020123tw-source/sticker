@@ -188,6 +188,47 @@ function scrub(text) {
     .slice(0, 500);
 }
 
+const RETRY_DELAYS_MS = [1500, 3000, 5000];
+const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryable(status, detail) {
+  if (RETRYABLE_STATUS.has(status)) return true;
+  return status >= 500 && /high demand|overloaded|UNAVAILABLE|RESOURCE_EXHAUSTED/i.test(detail);
+}
+
+async function callGemini(apiKey, body) {
+  for (let attempt = 0; ; attempt += 1) {
+    const canRetry = attempt < RETRY_DELAYS_MS.length;
+    let response;
+    try {
+      response = await fetch(GEMINI_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body,
+      });
+    } catch (error) {
+      if (!canRetry) throw error;
+      await wait(RETRY_DELAYS_MS[attempt]);
+      continue;
+    }
+
+    if (response.ok) return { ok: true, data: await response.json() };
+
+    const detail = await response.text().catch(() => "");
+    if (!canRetry || !isRetryable(response.status, detail)) {
+      return { ok: false, status: response.status, detail };
+    }
+    await wait(RETRY_DELAYS_MS[attempt]);
+  }
+}
+
 export const config = {
   maxDuration: 60,
   api: {
@@ -244,13 +285,9 @@ export default async function handler(req, res) {
       temperature: requestedGenerationConfig.temperature,
     };
 
-    const response = await fetch(GEMINI_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
+    const result = await callGemini(
+      apiKey,
+      JSON.stringify({
         contents: [
           {
             role: "user",
@@ -261,18 +298,18 @@ export default async function handler(req, res) {
           },
         ],
         generationConfig,
-      }),
-    });
+      })
+    );
 
-    if (!response.ok) {
+    if (!result.ok) {
       send(res, 502, {
-        error: `Gemini 辨識失敗（${response.status}）`,
-        detail: scrub(await response.text()),
+        error: `Gemini 辨識失敗（${result.status}）`,
+        detail: scrub(result.detail),
       });
       return;
     }
 
-    const data = await response.json();
+    const data = result.data;
     const text = (data?.candidates?.[0]?.content?.parts || [])
       .map((part) => part.text || "")
       .join("")
