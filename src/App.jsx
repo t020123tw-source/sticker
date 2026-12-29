@@ -301,7 +301,7 @@ export default function App() {
                 </span>
               </p>
               <p className="text-xs font-medium text-stone-400">
-                標籤 7cm × 5cm · 列印依規格、口味、門市順序排列
+                標籤 7cm × 5cm · 列印先排零食、再排非零食，同品名依門市順序，台中非零食排最後
               </p>
             </div>
             <button

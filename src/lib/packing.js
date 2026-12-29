@@ -1,4 +1,4 @@
-export const STORE_ORDER = ["松山", "SOGO", "西門", "北車", "三重", "桃機", "101", "台中"];
+export const STORE_ORDER = ["松山", "SOGO", "西門", "北車", "101", "桃機", "台中"];
 
 export function foldWidth(text) {
   return String(text || "")
@@ -201,40 +201,55 @@ export function packOrder(order) {
   return stickers;
 }
 
-function specRank(name) {
-  const text = foldWidth(name);
-  if (/(^|[^\d])6入/.test(text)) return 0;
-  if (/(^|[^\d])9入/.test(text)) return 1;
-  if (/(^|[^\d])12入/.test(text)) return 2;
-  return 3;
+const NON_SNACK_KEYWORDS = ["6入", "9入", "12入", "糕貴", "牛奶", "老婆"];
+
+export function isNonSnack(name) {
+  const text = cleanItemName(name).replace(/\s+/g, "");
+  return NON_SNACK_KEYWORDS.some((keyword) => text.includes(keyword));
 }
 
-function flavorRank(name) {
-  const text = foldWidth(name);
-  if (text.includes("鳳凰")) return 0;
-  if (text.includes("芋") || text.includes("山藥")) return 1;
-  if (text.includes("麻糬")) return 2;
-  return 3;
+function normalizeStoreName(name) {
+  return foldWidth(name).replace(/\s+/g, "").toUpperCase();
 }
 
 export function storeRank(name) {
-  const index = STORE_ORDER.indexOf(String(name || "").trim());
+  const index = STORE_ORDER.indexOf(normalizeStoreName(name));
   return index === -1 ? STORE_ORDER.length : index;
+}
+
+const nameCollator = new Intl.Collator("zh-Hant");
+
+function compareText(a, b) {
+  if (a === b) return 0;
+  return nameCollator.compare(a, b) || (a < b ? -1 : 1);
+}
+
+function sortKey(sticker, index) {
+  const firstName = sticker.items?.[0]?.name || "";
+  const store = normalizeStoreName(sticker.storeShortName);
+  // 0 零食、1 非零食、2 台中非零食
+  const category = isNonSnack(firstName) ? (store === "台中" ? 2 : 1) : 0;
+  return {
+    sticker,
+    index,
+    category,
+    name: simplifyItemName(firstName),
+    store,
+    rank: storeRank(store),
+  };
 }
 
 export function sortStickers(stickers) {
   return stickers
-    .map((sticker, index) => ({ sticker, index }))
-    .sort((a, b) => {
-      const aName = simplifyItemName(a.sticker.items[0]?.name || "");
-      const bName = simplifyItemName(b.sticker.items[0]?.name || "");
-      return (
-        specRank(aName) - specRank(bName) ||
-        flavorRank(aName) - flavorRank(bName) ||
-        storeRank(a.sticker.storeShortName) - storeRank(b.sticker.storeShortName) ||
+    .map(sortKey)
+    .sort(
+      (a, b) =>
+        a.category - b.category ||
+        compareText(a.name, b.name) ||
+        a.rank - b.rank ||
+        compareText(a.store, b.store) ||
         a.index - b.index
-      );
-    })
+    )
     .map(({ sticker }) => sticker);
 }
 
