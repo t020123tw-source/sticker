@@ -18,6 +18,7 @@ export function cleanItemName(name) {
   text = text.replace(/(\d+)\s*人/g, "$1入");
   text = text.replace(/[糕高]貴館禮/g, "糕貴餡禮");
   text = text.replace(/宮廷[賣實]盒/g, "宮廷寶盒");
+  text = text.replace(/牛乳餅/g, "牛軋餅");
   if (/人\s*氣\s*餡\s*禮\s*12入/.test(text)) return "人氣餡禮12入";
   return text.replace(/\s+/g, " ").trim();
 }
@@ -201,11 +202,23 @@ export function packOrder(order) {
   return stickers;
 }
 
-const NON_SNACK_KEYWORDS = ["6入", "9入", "12入", "糕貴", "牛奶", "老婆"];
+const SNACK_KEYWORDS = [
+  "鳳梨酥",
+  "雪花餅",
+  "雪Q餅",
+  "綜合濃心捲",
+  "花生濃心捲",
+  "酥脆肉鬆捲",
+  "咖啡牛軋餅",
+  "香蔥牛軋餅",
+  "椒麻牛軋餅",
+  "杏仁千層秒殺酥",
+];
 
-export function isNonSnack(name) {
-  const text = cleanItemName(name).replace(/\s+/g, "");
-  return NON_SNACK_KEYWORDS.some((keyword) => text.includes(keyword));
+export function isSnack(name) {
+  // cleanItemName 會把全形 Ｑ 轉成半形 Q，並校正牛乳餅等錯字
+  const text = cleanItemName(name).replace(/\s+/g, "").toUpperCase();
+  return SNACK_KEYWORDS.some((keyword) => text.includes(keyword));
 }
 
 function normalizeStoreName(name) {
@@ -228,7 +241,7 @@ function sortKey(sticker, index) {
   const firstName = sticker.items?.[0]?.name || "";
   const store = normalizeStoreName(sticker.storeShortName);
   // 0 零食、1 非零食、2 台中非零食
-  const category = isNonSnack(firstName) ? (store === "台中" ? 2 : 1) : 0;
+  const category = isSnack(firstName) ? 0 : store === "台中" ? 2 : 1;
   return {
     sticker,
     index,
@@ -251,6 +264,12 @@ export function sortStickers(stickers) {
         a.index - b.index
     )
     .map(({ sticker }) => sticker);
+}
+
+export function isPineappleCakeSticker(sticker) {
+  return (sticker.items || []).some((item) =>
+    cleanItemName(item.name).replace(/\s+/g, "").includes("鳳梨酥")
+  );
 }
 
 export function buildBaseStickers(orders) {

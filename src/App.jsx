@@ -4,7 +4,7 @@ import StoreBoard from "./components/StoreBoard.jsx";
 import { ACCEPT, fileToPayload, isPdfFile, isSupportedFile } from "./lib/imageFile.js";
 import { applyMerges, mergeStickers, splitSticker } from "./lib/merges.js";
 import { hydrateOrder, uid } from "./lib/orders.js";
-import { buildBaseStickers, sortStickers } from "./lib/packing.js";
+import { buildBaseStickers, isPineappleCakeSticker, sortStickers } from "./lib/packing.js";
 
 function ordersFromResponse(data) {
   if (Array.isArray(data?.orders)) return data.orders;
@@ -24,6 +24,7 @@ export default function App() {
   const [progress, setProgress] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [merges, setMerges] = useState([]);
+  const [printPineappleCake, setPrintPineappleCake] = useState(false);
   const runRef = useRef(0);
   const queueRef = useRef(createQueue());
   const baseStickers = useMemo(() => buildBaseStickers(orders), [orders]);
@@ -31,9 +32,14 @@ export default function App() {
     () => sortStickers(applyMerges(baseStickers, merges)),
     [baseStickers, merges]
   );
+  const printStickers = useMemo(
+    () => (printPineappleCake ? stickers : stickers.filter((sticker) => !isPineappleCakeSticker(sticker))),
+    [stickers, printPineappleCake]
+  );
+  const excludedCount = stickers.length - printStickers.length;
   const printIndex = useMemo(
-    () => new Map(stickers.map((sticker, index) => [sticker.id, index])),
-    [stickers]
+    () => new Map(printStickers.map((sticker, index) => [sticker.id, index])),
+    [printStickers]
   );
   const fullCount = stickers.filter((sticker) => sticker.zone === "full").length;
   const mergedCount = stickers.filter((sticker) => sticker.merged).length;
@@ -299,19 +305,35 @@ export default function App() {
                   滿箱 {fullCount} · 零數 {stickers.length - fullCount}
                   {mergedCount ? `（其中合併 ${mergedCount}）` : ""}
                 </span>
+                {excludedCount ? (
+                  <span className="ml-2 font-bold text-amber-700">
+                    實際列印 {printStickers.length} 張（不含鳳梨酥 {excludedCount} 張）
+                  </span>
+                ) : null}
               </p>
               <p className="text-xs font-medium text-stone-400">
                 標籤 7cm × 5cm · 列印先排零食、再排非零食，同品名依門市順序，台中非零食排最後
               </p>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={stickers.length === 0}
-              onClick={handlePrint}
-            >
-              一鍵列印全部門市（已排序）
-            </button>
+            <div className="no-print flex items-center gap-3">
+              <label className="flex shrink-0 cursor-pointer select-none items-center gap-1.5 whitespace-nowrap text-sm font-bold text-stone-700">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 cursor-pointer accent-amber-600"
+                  checked={printPineappleCake}
+                  onChange={(event) => setPrintPineappleCake(event.target.checked)}
+                />
+                列印鳳梨酥
+              </label>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={printStickers.length === 0}
+                onClick={handlePrint}
+              >
+                一鍵列印全部門市（已排序）
+              </button>
+            </div>
           </div>
 
           {stickers.length === 0 ? (
@@ -328,7 +350,7 @@ export default function App() {
           )}
 
           <div className="print-only sticker-grid">
-            {stickers.map((sticker) => (
+            {printStickers.map((sticker) => (
               <StickerCard key={sticker.id} sticker={sticker} />
             ))}
           </div>

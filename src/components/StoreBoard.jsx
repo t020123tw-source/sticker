@@ -26,14 +26,15 @@ export default function StoreBoard({ stickers, printIndex, onMerge, onUnmerge })
   );
   const current = stores.includes(activeStore) ? activeStore : stores[0];
   const currentIndex = stores.indexOf(current);
-  const inStore = stickers
-    .filter((sticker) => storeKey(sticker) === current)
-    .sort((a, b) => printIndex.get(a.id) - printIndex.get(b.id));
+  // stickers 已依列印順序排好
+  const inStore = stickers.filter((sticker) => storeKey(sticker) === current);
   const fullStickers = inStore.filter((sticker) => sticker.zone === "full");
   const looseStickers = inStore.filter((sticker) => sticker.zone !== "full");
 
   function caption(sticker) {
-    return `${boxLabel(sticker)} · 合計 ${sumQty(sticker)} · 列印第 ${printIndex.get(sticker.id) + 1} 張`;
+    const index = printIndex.get(sticker.id);
+    const printLabel = index === undefined ? "不列印" : `列印第 ${index + 1} 張`;
+    return `${boxLabel(sticker)} · 合計 ${sumQty(sticker)} · ${printLabel}`;
   }
 
   function endDrag() {
