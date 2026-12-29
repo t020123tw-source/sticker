@@ -100,14 +100,24 @@ export function boxMeta(...sources) {
   };
 }
 
+const PINEAPPLE_12_BOX_SIZE = 6;
+
+function itemThreshold(item, fallback) {
+  const name = cleanItemName(item.name).replace(/\s+/g, "");
+  const pineapple = name.includes("鳳梨酥");
+  const spec = specOf(name);
+  if (pineapple && spec === 12) return PINEAPPLE_12_BOX_SIZE;
+
+  const stored = storedBoxSize(item) || (hasOwnBoxSize(item) ? 0 : fallback);
+  if (stored > 0) return stored;
+
+  return pineapple ? 0 : SPEC_BOX_SIZE[spec] || 0;
+}
+
 function boxThreshold(items, owner) {
   if (!items.length) return 0;
-  const specs = items.map((item) => specOf(item.name));
-  if (specs[0] && specs.every((spec) => spec === specs[0])) return SPEC_BOX_SIZE[specs[0]];
-
   const fallback = storedBoxSize(owner);
-  const sizes = items.map((item) => storedBoxSize(item) || (hasOwnBoxSize(item) ? 0 : fallback));
-  return Math.max(0, ...sizes);
+  return Math.max(0, ...items.map((item) => itemThreshold(item, fallback)));
 }
 
 function hasOwnBoxSize(item) {
