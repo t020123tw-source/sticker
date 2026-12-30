@@ -19,7 +19,9 @@ function stripSnackSpec(text) {
 }
 
 // 單片 / 試吃裝：品名統一成「○○試吃」，貼紙上直接接數量（例如 雪花餅試吃50）
-const TRIAL_PACK = /(雪花餅|雪Q餅|咖啡牛軋餅)[\s\-_/*]*(?:單片|試吃)[\s\S]*$/i;
+const TRIAL_PACK = /(雪花餅|雪Q餅|咖啡牛軋餅)[\s\S]*?(?:單片|試吃)[\s\S]*$/i;
+// 「試吃」寫在品名前面的寫法，例如 試吃雪花餅50
+const TRIAL_PREFIX = /(?:單片|試吃)裝?[\s\-_/*:]*([\s\S]*?)(雪花餅|雪Q餅|咖啡牛軋餅)[\s\S]*$/i;
 const DEFAULT_TRIAL_QUANTITY = 50;
 
 export function isTrialItem(name) {
@@ -30,7 +32,7 @@ export function isTrialItem(name) {
 export function itemQuantity(item) {
   const raw = item?.quantity;
   if ((raw === null || raw === undefined || raw === "") && isTrialItem(item?.name)) {
-    const match = foldWidth(item.name).match(/(?:單片|試吃)\D{0,3}(\d+)/);
+    const match = foldWidth(item.name).match(/(?:單片|試吃)\D{0,8}(\d+)/);
     return match ? Number(match[1]) : DEFAULT_TRIAL_QUANTITY;
   }
   return Math.max(0, Math.round(Number(raw) || 0));
@@ -46,6 +48,8 @@ export function isDefectiveItem(item) {
 
 export function cleanItemName(name) {
   let text = foldWidth(name).trim();
+  // 括號內容會被移除，先記住裡面是否標示試吃，例如 雪花餅(試吃50)
+  const trialInBrackets = /[（(][^）)]*試吃/.test(text);
   let previous = "";
   while (text !== previous) {
     previous = text;
@@ -57,12 +61,17 @@ export function cleanItemName(name) {
   text = text.replace(/[糕高]貴館禮/g, "糕貴餡禮");
   text = text.replace(/宮廷[賣實]盒/g, "宮廷寶盒");
   text = text.replace(/牛乳餅/g, "牛軋餅");
+  // 牛嘎、牛嘎餅、漏字的牛軋 → 牛軋餅（牛軋糖除外）
+  text = text.replace(/牛[嘎軋](?!\s*糖)(?:\s*餅)?/g, "牛軋餅");
   text = text.replace(/杏仁千層\s*秒殺酥/g, "秒殺酥");
   text = text.replace(/瑕\s*疵\s*盒/g, "");
   if (/宮\s*廷\s*寶\s*盒/.test(text)) return "宮廷寶盒";
   if (/人\s*氣\s*餡\s*禮\s*12入/.test(text)) return "人氣餡禮12入";
   text = stripSnackSpec(text);
-  text = text.replace(TRIAL_PACK, "$1試吃");
+  if (trialInBrackets) text = text.replace(/(雪花餅|雪Q餅|咖啡牛軋餅)/i, "$1試吃");
+  text = TRIAL_PACK.test(text)
+    ? text.replace(TRIAL_PACK, "$1試吃")
+    : text.replace(TRIAL_PREFIX, "$1$2試吃");
   text = text.replace(/\s+/g, " ").trim();
   return text || (hasDefectMark(name) ? "瑕疵盒" : text);
 }
@@ -295,10 +304,13 @@ export function packOrder(order) {
   return stickers;
 }
 
-// 零食白名單，同時也是列印勾選框的清單；defaultPrint 為開啟網頁時的預設勾選
+// 零食白名單，同時也是列印勾選框的清單；defaultPrint 為開啟網頁時的預設勾選，
+// trial 為試吃裝專用，與同名盒裝各自獨立
 export const SNACK_CATEGORIES = [
   { id: "pineapple", label: "鳳梨酥", keywords: ["鳳梨酥"], defaultPrint: false, showExpiry: true },
   { id: "snowflake", label: "雪花餅", keywords: ["雪花餅", "雪Q餅"], defaultPrint: false, showExpiry: true },
+  { id: "coffee-nougat-trial", label: "咖啡牛軋餅試吃50", keywords: ["咖啡牛軋餅"], trial: true, defaultPrint: false },
+  { id: "snowflake-trial", label: "雪花餅試吃50", keywords: ["雪花餅", "雪Q餅"], trial: true, defaultPrint: false, showExpiry: true },
   { id: "mixed-roll", label: "綜合濃心捲", keywords: ["綜合濃心捲"], defaultPrint: true },
   { id: "peanut-roll", label: "花生濃心捲", keywords: ["花生濃心捲"], defaultPrint: true },
   { id: "floss-roll", label: "酥脆肉鬆捲", keywords: ["酥脆肉鬆捲"], defaultPrint: true },
@@ -311,7 +323,12 @@ export const SNACK_CATEGORIES = [
 export function snackCategory(name) {
   // cleanItemName 會把全形 Ｑ 轉成半形 Q，並校正牛乳餅等錯字
   const text = cleanItemName(name).replace(/\s+/g, "").toUpperCase();
-  return SNACK_CATEGORIES.find(({ keywords }) => keywords.some((keyword) => text.includes(keyword)));
+  // 先判斷是否為試吃，試吃只比對試吃勾選框，盒裝只比對盒裝勾選框
+  const isTrial = isTrialItem(name);
+  return SNACK_CATEGORIES.find(
+    ({ keywords, trial = false }) =>
+      trial === isTrial && keywords.some((keyword) => text.includes(keyword))
+  );
 }
 
 export function isSnack(name) {

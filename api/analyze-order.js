@@ -62,11 +62,11 @@ quantity 與 minPerBox 必須是數字（只有第 7 點的單片裝沒有列印
 - 除了上述「瑕疵盒」之外，移除商品名稱中所有半形括號 (...) 與全形括號 （...） 及其內部文字。
 - 若括號未閉合，從第一個括號開始刪到名稱結尾。例如「滿心禮盒9入(鳳凰流心酥*3顆+巧克力流心酥*3顆+芋泥...」只回傳「滿心禮盒9入」。
 - 若規格被誤判成「人」，例如 9人、6人、12人，請改成 9入、6入、12入。
-- 常見錯字校正：「糕貴館禮」或「高貴館禮」一律改為「糕貴餡禮」；「宮廷賣盒」或「宮廷實盒」一律改為「宮廷寶盒」；「香蔥牛乳餅」一律改為「香蔥牛軋餅」，其他品名中的「牛乳餅」也一律改為「牛軋餅」（例如「咖啡牛乳餅」改為「咖啡牛軋餅」、「椒麻牛乳餅」改為「椒麻牛軋餅」）。
+- 常見錯字校正：「糕貴館禮」或「高貴館禮」一律改為「糕貴餡禮」；「宮廷賣盒」或「宮廷實盒」一律改為「宮廷寶盒」；「香蔥牛乳餅」一律改為「香蔥牛軋餅」，其他品名中的「牛乳餅」也一律改為「牛軋餅」（例如「咖啡牛乳餅」改為「咖啡牛軋餅」、「椒麻牛乳餅」改為「椒麻牛軋餅」）；「牛嘎」或「牛嘎餅」也一律改為「牛軋餅」（例如「咖啡牛嘎試吃50」改為「咖啡牛軋餅試吃」，50 填入 quantity）。
 - 品名包含「宮廷寶盒」時（例如「故宮/101景觀台專用-宮廷寶盒」、「故宮/101觀景台專用-宮廷寶盒」、「故宮宮廷寶盒」，以及錯字校正後的宮廷寶盒），一律只回傳「宮廷寶盒」；若同時有瑕疵盒，回傳「宮廷寶盒(瑕疵盒)」。
 - 以下零食請移除品名後面的規格字樣（如「12入」、「22片」、「/盒」）：雪花餅、綜合濃心捲、花生濃心捲、酥脆肉鬆捲、咖啡牛軋餅、香蔥牛軋餅、椒麻牛軋餅、秒殺酥。例如「雪花餅12入」改為「雪花餅」、「綜合濃心捲12入/盒」改為「綜合濃心捲」、「杏仁千層秒殺酥22片/盒」改為「秒殺酥」。
 - 「杏仁千層秒殺酥」一律簡化為「秒殺酥」。
-- 單片裝改名為試吃：「雪花餅單片」（含「雪花餅單片50」等寫法）一律改為「雪花餅試吃」，「咖啡牛軋餅單片」（含「咖啡牛軋餅單片50」等寫法）一律改為「咖啡牛軋餅試吃」。品名不要附上數字，片數填在 quantity；若該列完全沒有列印數量，quantity 填 null。單片與盒裝是不同品項，不可合併。
+- 單片裝改名為試吃：「雪花餅單片」（含「雪花餅單片50」等寫法）一律改為「雪花餅試吃」，「咖啡牛軋餅單片」（含「咖啡牛軋餅單片50」等寫法）一律改為「咖啡牛軋餅試吃」。品名不要附上數字，片數填在 quantity；若該列完全沒有列印數量，quantity 填 null。原本就寫「試吃」的品項（例如「雪花餅試吃50」）也適用同樣規則，務必保留「試吃」字樣，即使寫在括號內（例如「雪花餅(試吃50)」改為「雪花餅試吃」）。單片／試吃與盒裝是不同品項，不可合併。
 - 鳳梨酥（如「黃金鳳梨酥8入」、「黃金鳳梨酥12入」）及其他禮盒的「6入」、「9入」、「12入」等規格必須保留，不可刪除。
 - 品名包含「人氣餡禮12入」時（例如「人氣餡禮12入年年過年上蓋」、「人氣餡禮12入-羊年過年上蓋」、「人氣餡禮12入-一般上蓋」），一律只回傳「人氣餡禮12入」。`;
 
@@ -105,11 +105,15 @@ function stripSnackSpec(text) {
 }
 
 // 單片 / 試吃裝：品名統一成「○○試吃」，與前端 packing.js 的規則一致
-const TRIAL_PACK = /(雪花餅|雪Q餅|咖啡牛軋餅)[\s\-_/*]*(?:單片|試吃)[\s\S]*$/i;
+const TRIAL_PACK = /(雪花餅|雪Q餅|咖啡牛軋餅)[\s\S]*?(?:單片|試吃)[\s\S]*$/i;
+// 「試吃」寫在品名前面的寫法，例如 試吃雪花餅50
+const TRIAL_PREFIX = /(?:單片|試吃)裝?[\s\-_/*:]*([\s\S]*?)(雪花餅|雪Q餅|咖啡牛軋餅)[\s\S]*$/i;
 const DEFAULT_TRIAL_QUANTITY = 50;
 
 function cleanItemName(name) {
   let text = foldWidth(name).trim();
+  // 括號內容會被移除，先記住裡面是否標示試吃，例如 雪花餅(試吃50)
+  const trialInBrackets = /[（(][^）)]*試吃/.test(text);
   let previous = "";
   while (text !== previous) {
     previous = text;
@@ -121,12 +125,17 @@ function cleanItemName(name) {
   text = text.replace(/[糕高]貴館禮/g, "糕貴餡禮");
   text = text.replace(/宮廷[賣實]盒/g, "宮廷寶盒");
   text = text.replace(/牛乳餅/g, "牛軋餅");
+  // 牛嘎、牛嘎餅、漏字的牛軋 → 牛軋餅（牛軋糖除外）
+  text = text.replace(/牛[嘎軋](?!\s*糖)(?:\s*餅)?/g, "牛軋餅");
   text = text.replace(/杏仁千層\s*秒殺酥/g, "秒殺酥");
   text = text.replace(/瑕\s*疵\s*盒/g, "");
   if (/宮\s*廷\s*寶\s*盒/.test(text)) return "宮廷寶盒";
   if (/人\s*氣\s*餡\s*禮\s*12入/.test(text)) return "人氣餡禮12入";
   text = stripSnackSpec(text);
-  text = text.replace(TRIAL_PACK, "$1試吃");
+  if (trialInBrackets) text = text.replace(/(雪花餅|雪Q餅|咖啡牛軋餅)/i, "$1試吃");
+  text = TRIAL_PACK.test(text)
+    ? text.replace(TRIAL_PACK, "$1試吃")
+    : text.replace(TRIAL_PREFIX, "$1$2試吃");
   text = text.replace(/\s+/g, " ").trim();
   return text || (/瑕\s*疵\s*盒/.test(String(name || "")) ? "瑕疵盒" : text);
 }
@@ -181,7 +190,7 @@ function itemQuantity(item) {
   const raw = item?.quantity;
   const missing = raw === null || raw === undefined || raw === "";
   if (missing && TRIAL_PACK.test(cleanItemName(item?.name))) {
-    const match = foldWidth(item.name).match(/(?:單片|試吃)\D{0,3}(\d+)/);
+    const match = foldWidth(item.name).match(/(?:單片|試吃)\D{0,8}(\d+)/);
     return match ? Number(match[1]) : DEFAULT_TRIAL_QUANTITY;
   }
   return normalizeQuantity(raw);
