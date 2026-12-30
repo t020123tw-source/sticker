@@ -5,6 +5,7 @@ import {
   computeStickerLayout,
   expiryLabel,
   expiryPosition,
+  expiryZone,
   fitStickerFonts,
   headerParts,
   itemLabel,
@@ -15,6 +16,24 @@ function ExpiryLine({ item, fontSize }) {
     <div className="expiry-line" style={{ fontSize }}>
       {expiryLabel(item)}
       {item.expiryDate ? null : <span className="expiry-blank" />}
+    </div>
+  );
+}
+
+// 貼紙底部的手寫效期區；台中已辨識到日期時直接印出
+function ExpiryZone({ cells }) {
+  return (
+    <div className="expiry-zone">
+      {cells.map((cell, index) => (
+        <div key={index} className={`expiry-cell${cell.named ? " expiry-cell-named" : ""}`}>
+          <span className="expiry-label" style={{ fontSize: cell.labelSize }}>
+            {cell.label}
+          </span>
+          <span className="expiry-write" style={{ fontSize: cell.dateSize }}>
+            {cell.date}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -30,6 +49,7 @@ export default function StickerCard({
   selected = false,
 }) {
   const header = headerParts(sticker);
+  const zoneCells = expiryZone(sticker);
   const articleRef = useRef(null);
   const estimated = computeStickerLayout(sticker);
   const [layout, setLayout] = useState(estimated);
@@ -91,7 +111,7 @@ export default function StickerCard({
       >
         <article
           ref={articleRef}
-          className={`sticker${sticker.items.length === 1 ? " sticker-single" : ""}`}
+          className={`sticker${sticker.items.length === 1 ? " sticker-single" : ""}${zoneCells.length ? " has-expiry-zone" : ""}`}
           style={preview ? { transform: `scale(${scale})`, transformOrigin: "top left" } : undefined}
         >
           <div className="store-line" style={{ fontSize: layout.header }}>
@@ -117,11 +137,11 @@ export default function StickerCard({
                       {DEFECT_LABEL}
                     </div>
                   ) : null}
-                  {expiryAt === "below" ? <ExpiryLine item={item} fontSize={layout.expiry} /> : null}
                 </div>
               );
             })}
           </div>
+          {zoneCells.length ? <ExpiryZone cells={zoneCells} /> : null}
         </article>
         {selected ? (
           <span

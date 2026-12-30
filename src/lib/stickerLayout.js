@@ -7,20 +7,24 @@ const CM = 96 / 2.54;
 export const STICKER_W = 7 * CM;
 const STICKER_H = 4.95 * CM;
 const PAD_X = 0.28 * CM;
-const HEADER_H = STICKER_H / 3;
-const ITEMS_H = (STICKER_H * 2) / 3;
-const HEADER_PAD_Y = 0.1 * CM;
 const HEADER_BORDER = 2.5;
-const ITEMS_PAD_TOP = 0.08 * CM;
-const ITEMS_PAD_BOTTOM = 0.16 * CM;
 const INNER_W = STICKER_W - PAD_X * 2;
-const HEADER_INNER_H = HEADER_H - HEADER_PAD_Y * 2 - HEADER_BORDER;
-const ITEMS_INNER_H = ITEMS_H - ITEMS_PAD_TOP - ITEMS_PAD_BOTTOM;
+// 上下 padding 與高度需與 index.css 一致
+const NORMAL_HEIGHTS = {
+  header: STICKER_H / 3 - 0.1 * CM * 2 - HEADER_BORDER,
+  items: (STICKER_H * 2) / 3 - (0.08 + 0.16) * CM,
+};
+// 有手寫效期區：頁首 1.2cm + 商品 2.3cm + 效期 1.45cm = 4.95cm
+const EXPIRY_ZONE_HEIGHTS = {
+  header: (1.2 - 0.05 * 2) * CM - HEADER_BORDER,
+  items: (2.3 - 0.06 * 2) * CM,
+};
+const ZONE_GAP = 0.2 * CM;
 const SAFE = 0.92;
 const LINE = 1.1;
 const EXPIRY_RATIO = 0.5;
 const EXPIRY_LINE = 1.15;
-const BLANK_EM = 5.5;
+const BLANK_EM = 5.5; // 對應 .expiry-blank 的寬度
 const DEFECT_RATIO = 0.5;
 const DEFECT_LINE = 1.15;
 const MIN_DEFECT = 8;
@@ -65,10 +69,29 @@ export function expiryLabel(item) {
   return item.expiryDate ? `效期: ${item.expiryDate}` : "效期：";
 }
 
-// 效期欄位置：台中在品名上方；其他門市的鳳梨酥、雪花餅在品名下方
+// 效期欄位置：鳳梨酥、雪花餅在貼紙底部的手寫區；台中其他品項在品名上方
 export function expiryPosition(sticker, item) {
-  if (sticker.storeShortName === "台中") return "above";
-  return snackCategory(item.name)?.showExpiry ? "below" : null;
+  if (snackCategory(item.name)?.showExpiry) return "zone";
+  return sticker.storeShortName === "台中" ? "above" : null;
+}
+
+// 底部手寫區的欄位；貼紙上不只一種商品時標出品名，每種各一欄
+export function expiryZone(sticker) {
+  const entries = sticker.items.filter((item) => expiryPosition(sticker, item) === "zone");
+  const named = sticker.items.length > 1;
+  const cellW = (INNER_W - ZONE_GAP * Math.max(0, entries.length - 1)) / Math.max(1, entries.length);
+  return entries.map((item) => {
+    const label = named ? `${simplifyItemName(item.name)} 效期：` : "效期：";
+    const labelSize = named ? Math.min(0.3 * CM, (cellW * SAFE) / textEm(label)) : 0.42 * CM;
+    const dateW = named ? cellW : cellW - labelSize * textEm(label);
+    return {
+      label,
+      named,
+      labelSize: round1(labelSize),
+      date: item.expiryDate || "",
+      dateSize: round1(Math.min(0.62 * CM, (dateW * SAFE) / Math.max(1, textEm(item.expiryDate)))),
+    };
+  });
 }
 
 function widthCap(text) {
@@ -93,15 +116,18 @@ export function computeStickerLayout(sticker) {
   const count = items.length;
   const isSingle = count === 1;
 
+  const hasZone = items.some((entry) => expiryPosition(sticker, entry) === "zone");
+  const heights = hasZone ? EXPIRY_ZONE_HEIGHTS : NORMAL_HEIGHTS;
+
   const { store, date } = headerParts(sticker);
   // 三欄 1fr auto 1fr：兩側各佔較寬那一側的字寬，中間分隔線佔 0.5em
   const sideEm = Math.max(1, textEm(store), textEm(date));
   const header = Math.max(
     MIN_HEADER,
-    Math.min((HEADER_INNER_H * 0.96) / LINE, (INNER_W * SAFE) / (sideEm * 2 + 0.5))
+    Math.min((heights.header * 0.96) / LINE, (INNER_W * SAFE) / (sideEm * 2 + 0.5))
   );
-  const slotH = (ITEMS_INNER_H - Math.max(0, count - 1)) / count;
-  const withExpiry = items.filter((entry) => expiryPosition(sticker, entry));
+  const slotH = (heights.items - Math.max(0, count - 1)) / count;
+  const withExpiry = items.filter((entry) => expiryPosition(sticker, entry) === "above");
   const hasDefect = items.some((entry) => entry.isDefective);
   const perSlotEm =
     LINE + (withExpiry.length ? EXPIRY_RATIO * EXPIRY_LINE : 0) + (hasDefect ? DEFECT_RATIO * DEFECT_LINE : 0);

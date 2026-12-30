@@ -227,6 +227,64 @@ textarea {
   vertical-align: bottom;
 }
 
+/* 鳳梨酥、雪花餅：頁首 1.2cm、商品約 2.3cm、底部手寫效期區 1.45cm（與 stickerLayout.js 一致） */
+.sticker.has-expiry-zone .store-line {
+  flex-basis: 1.2cm;
+  height: 1.2cm;
+  padding-top: 0.05cm;
+  padding-bottom: 0.05cm;
+}
+
+.sticker.has-expiry-zone .items {
+  flex: 1 1 0;
+  height: auto;
+  padding-top: 0.06cm;
+  padding-bottom: 0.06cm;
+}
+
+.sticker .expiry-zone {
+  display: flex;
+  flex: 0 0 1.45cm;
+  gap: 0.2cm;
+  height: 1.45cm;
+  box-sizing: border-box;
+  padding: 0.06cm 0.28cm 0.18cm;
+  border-top: 1px solid #000;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.1;
+  font-weight: 700;
+}
+
+.sticker .expiry-cell {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sticker .expiry-cell-named {
+  flex-direction: column;
+}
+
+.sticker .expiry-label {
+  flex: none;
+  align-self: center;
+}
+
+.sticker .expiry-cell-named .expiry-label {
+  align-self: flex-start;
+}
+
+/* 空白手寫處，底線供對齊 */
+.sticker .expiry-write {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  border-bottom: 1px solid #000;
+}
+
 /* 列印用貼紙略小於 5cm：標籤機可印高度常比 5cm 少一點，剛好 5cm 會被切頁並多吐空白貼紙 */
 .print-sticker .sticker {
   --sticker-h: 4.95cm;
