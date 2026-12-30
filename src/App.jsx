@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import StickerCard from "./components/StickerCard.jsx";
 import StoreBoard from "./components/StoreBoard.jsx";
 import { ACCEPT, fileToPayload, isPdfFile, isSupportedFile } from "./lib/imageFile.js";
 import { applyMerges, mergeManyStickers, mergeStickers, splitSticker } from "./lib/merges.js";
 import { hydrateOrder, uid } from "./lib/orders.js";
-import { buildBaseStickers, isPineappleCakeSticker, sortStickers } from "./lib/packing.js";
+import {
+  SNACK_CATEGORIES,
+  buildBaseStickers,
+  defaultSnackPrint,
+  shouldPrintSticker,
+  sortStickers,
+} from "./lib/packing.js";
 
 function ordersFromResponse(data) {
   if (Array.isArray(data?.orders)) return data.orders;
@@ -24,7 +31,7 @@ export default function App() {
   const [progress, setProgress] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [merges, setMerges] = useState([]);
-  const [printPineappleCake, setPrintPineappleCake] = useState(false);
+  const [snackPrint, setSnackPrint] = useState(defaultSnackPrint);
   const runRef = useRef(0);
   const queueRef = useRef(createQueue());
   const baseStickers = useMemo(() => buildBaseStickers(orders), [orders]);
@@ -33,8 +40,8 @@ export default function App() {
     [baseStickers, merges]
   );
   const printStickers = useMemo(
-    () => (printPineappleCake ? stickers : stickers.filter((sticker) => !isPineappleCakeSticker(sticker))),
-    [stickers, printPineappleCake]
+    () => stickers.filter((sticker) => shouldPrintSticker(sticker, snackPrint)),
+    [stickers, snackPrint]
   );
   const excludedCount = stickers.length - printStickers.length;
   const printIndex = useMemo(
@@ -211,7 +218,7 @@ export default function App() {
         </div>
       </header>
 
-      <div className="screen-layout mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:max-w-[1480px]">
+      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:max-w-[1480px]">
         <section className="no-print mb-6">
           <label
             className={`block cursor-pointer rounded-3xl border-2 border-dashed px-5 py-10 text-center transition sm:py-12 ${
@@ -300,7 +307,7 @@ export default function App() {
           ) : null}
         </section>
 
-        <main className="print-area">
+        <main>
           <div className="card no-print mb-5 flex flex-wrap items-center gap-3 px-4 py-3">
             <div className="mr-auto">
               <p className="text-sm font-bold">
@@ -311,7 +318,7 @@ export default function App() {
                 </span>
                 {excludedCount ? (
                   <span className="ml-2 font-bold text-amber-700">
-                    實際列印 {printStickers.length} 張（不含鳳梨酥 {excludedCount} 張）
+                    實際列印 {printStickers.length} 張（未勾選零食 {excludedCount} 張不列印）
                   </span>
                 ) : null}
               </p>
@@ -319,16 +326,30 @@ export default function App() {
                 標籤 7cm × 5cm · 列印先排零食、再排非零食，同品名依門市順序，台中非零食排最後
               </p>
             </div>
-            <div className="no-print flex items-center gap-3">
-              <label className="flex shrink-0 cursor-pointer select-none items-center gap-1.5 whitespace-nowrap text-sm font-bold text-stone-700">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 cursor-pointer accent-amber-600"
-                  checked={printPineappleCake}
-                  onChange={(event) => setPrintPineappleCake(event.target.checked)}
-                />
-                列印鳳梨酥
-              </label>
+            <div className="no-print flex w-full flex-wrap items-center gap-x-4 gap-y-3 border-t border-stone-100 pt-3">
+              <fieldset className="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-x-3 gap-y-2">
+                <legend className="sr-only">選擇要列印的零食</legend>
+                <span aria-hidden="true" className="text-xs font-bold text-stone-400">
+                  列印零食
+                </span>
+                {SNACK_CATEGORIES.map(({ id, label }) => (
+                  <label
+                    key={id}
+                    className="flex cursor-pointer select-none items-center gap-1.5 whitespace-nowrap text-sm font-bold text-stone-700"
+                  >
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 cursor-pointer accent-amber-600"
+                      checked={snackPrint[id]}
+                      onChange={(event) => {
+                        const { checked } = event.target;
+                        setSnackPrint((current) => ({ ...current, [id]: checked }));
+                      }}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
               <button
                 type="button"
                 className="btn btn-primary"
@@ -354,11 +375,15 @@ export default function App() {
             />
           )}
 
-          <div className="print-only sticker-grid">
-            {printStickers.map((sticker) => (
-              <StickerCard key={sticker.id} sticker={sticker} />
-            ))}
-          </div>
+          {/* 直接掛在 body 下，列印時不受任何外層容器的邊距、高度或換頁影響 */}
+          {createPortal(
+            <div className="print-root">
+              {printStickers.map((sticker) => (
+                <StickerCard key={sticker.id} sticker={sticker} />
+              ))}
+            </div>,
+            document.body
+          )}
 
           <p className="no-print mt-4 text-xs font-medium text-stone-400">
             每張貼紙印成一頁 7cm × 5cm。列印時請選標籤機、紙張 7×5cm、邊界「無」、縮放 100%，並關閉頁首頁尾。

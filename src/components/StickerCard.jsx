@@ -4,6 +4,7 @@ import {
   STICKER_W,
   computeStickerLayout,
   expiryLabel,
+  expiryPosition,
   fitStickerFonts,
   headerParts,
   itemLabel,
@@ -28,7 +29,6 @@ export default function StickerCard({
   preview = false,
   selected = false,
 }) {
-  const isTaichung = sticker.storeShortName === "台中";
   const header = headerParts(sticker);
   const articleRef = useRef(null);
   const estimated = computeStickerLayout(sticker);
@@ -69,7 +69,7 @@ export default function StickerCard({
   }, [sticker, estimated.header, estimated.item, estimated.expiry]);
 
   return (
-    <figure className="sticker-wrap" {...wrapperProps}>
+    <figure className={preview ? "sticker-wrap" : "print-sticker"} {...wrapperProps}>
       {caption ? (
         <figcaption className="no-print mb-1.5 flex min-h-[1.75rem] flex-1 items-end text-[11px] font-bold leading-snug text-stone-500">
           {caption}
@@ -77,13 +77,17 @@ export default function StickerCard({
       ) : null}
       <div
         ref={frameRef}
-        className={`relative rounded-[12px] transition duration-150 ${preview ? "preview-frame" : ""} ${
-          highlight
-            ? "z-10 scale-105 ring-4 ring-amber-400 ring-offset-2 ring-offset-white"
-            : selected
-              ? "ring-4 ring-blue-600 ring-offset-2 ring-offset-white"
-              : ""
-        } ${dimmed ? "opacity-40" : ""}`}
+        className={
+          preview
+            ? `preview-frame relative rounded-[12px] transition duration-150 ${
+                highlight
+                  ? "z-10 scale-105 ring-4 ring-amber-400 ring-offset-2 ring-offset-white"
+                  : selected
+                    ? "ring-4 ring-blue-600 ring-offset-2 ring-offset-white"
+                    : ""
+              } ${dimmed ? "opacity-40" : ""}`
+            : undefined
+        }
       >
         <article
           ref={articleRef}
@@ -100,19 +104,23 @@ export default function StickerCard({
             </div>
           </div>
           <div className="items">
-            {sticker.items.map((item, itemIndex) => (
-              <div className="item-block" key={`${item.name}-${itemIndex}`}>
-                {isTaichung ? <ExpiryLine item={item} fontSize={layout.expiry} /> : null}
-                <div className="item-line" style={{ fontSize: layout.item }}>
-                  {itemLabel(item)}
-                </div>
-                {item.isDefective ? (
-                  <div className="defect-line" style={{ fontSize: layout.defect }}>
-                    {DEFECT_LABEL}
+            {sticker.items.map((item, itemIndex) => {
+              const expiryAt = expiryPosition(sticker, item);
+              return (
+                <div className="item-block" key={`${item.name}-${itemIndex}`}>
+                  {expiryAt === "above" ? <ExpiryLine item={item} fontSize={layout.expiry} /> : null}
+                  <div className="item-line" style={{ fontSize: layout.item }}>
+                    {itemLabel(item)}
                   </div>
-                ) : null}
-              </div>
-            ))}
+                  {item.isDefective ? (
+                    <div className="defect-line" style={{ fontSize: layout.defect }}>
+                      {DEFECT_LABEL}
+                    </div>
+                  ) : null}
+                  {expiryAt === "below" ? <ExpiryLine item={item} fontSize={layout.expiry} /> : null}
+                </div>
+              );
+            })}
           </div>
         </article>
         {selected ? (

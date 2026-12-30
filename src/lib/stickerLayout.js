@@ -1,10 +1,11 @@
-import { simplifyItemName } from "./packing.js";
+import { isTrialItem, simplifyItemName, snackCategory } from "./packing.js";
 
 // 先用估算字寬給初始字級，再用 DOM 的 scrollWidth / clientWidth 微調，
-// 讓預覽與列印都能單行顯示且不溢出。貼紙總高 5cm：上 1/3 門市日期，下 2/3 商品。
+// 讓預覽與列印都能單行顯示且不溢出。上 1/3 門市日期，下 2/3 商品。
+// 高度以列印的 4.95cm 計算（見 index.css 的 .print-sticker），預覽共用同一組字級。
 const CM = 96 / 2.54;
 export const STICKER_W = 7 * CM;
-const STICKER_H = 5 * CM;
+const STICKER_H = 4.95 * CM;
 const PAD_X = 0.28 * CM;
 const HEADER_H = STICKER_H / 3;
 const ITEMS_H = (STICKER_H * 2) / 3;
@@ -50,7 +51,8 @@ export function headerParts(sticker) {
 }
 
 export function itemLabel(item) {
-  return `${simplifyItemName(item.name)}*${item.quantity}`;
+  const separator = isTrialItem(item.name) ? "" : "*";
+  return `${simplifyItemName(item.name)}${separator}${item.quantity}`;
 }
 
 export const DEFECT_LABEL = "（瑕疵盒）";
@@ -63,12 +65,17 @@ export function expiryLabel(item) {
   return item.expiryDate ? `效期: ${item.expiryDate}` : "效期：";
 }
 
+// 效期欄位置：台中在品名上方；其他門市的鳳梨酥、雪花餅在品名下方
+export function expiryPosition(sticker, item) {
+  if (sticker.storeShortName === "台中") return "above";
+  return snackCategory(item.name)?.showExpiry ? "below" : null;
+}
+
 function widthCap(text) {
   return (INNER_W * SAFE) / Math.max(1, textEm(text));
 }
 
-function expiryWidthCap(items, isTaichung) {
-  if (!isTaichung) return Infinity;
+function expiryWidthCap(items) {
   let cap = Infinity;
   for (const entry of items) {
     const expiryEm = textEm(expiryLabel(entry)) + (entry.expiryDate ? 0 : BLANK_EM);
@@ -82,7 +89,6 @@ function round1(value) {
 }
 
 export function computeStickerLayout(sticker) {
-  const isTaichung = sticker.storeShortName === "台中";
   const items = sticker.items.length ? sticker.items : [{ name: "", quantity: "" }];
   const count = items.length;
   const isSingle = count === 1;
@@ -95,15 +101,16 @@ export function computeStickerLayout(sticker) {
     Math.min((HEADER_INNER_H * 0.96) / LINE, (INNER_W * SAFE) / (sideEm * 2 + 0.5))
   );
   const slotH = (ITEMS_INNER_H - Math.max(0, count - 1)) / count;
+  const withExpiry = items.filter((entry) => expiryPosition(sticker, entry));
   const hasDefect = items.some((entry) => entry.isDefective);
   const perSlotEm =
-    LINE + (isTaichung ? EXPIRY_RATIO * EXPIRY_LINE : 0) + (hasDefect ? DEFECT_RATIO * DEFECT_LINE : 0);
+    LINE + (withExpiry.length ? EXPIRY_RATIO * EXPIRY_LINE : 0) + (hasDefect ? DEFECT_RATIO * DEFECT_LINE : 0);
   let item = (slotH * (isSingle ? 0.96 : 0.9)) / perSlotEm;
 
   for (const entry of items) {
     item = Math.min(item, widthCap(itemLabel(entry)));
   }
-  item = Math.min(item, expiryWidthCap(items, isTaichung));
+  item = Math.min(item, expiryWidthCap(withExpiry));
   item = Math.max(MIN_ITEM, item);
 
   return {
@@ -159,10 +166,12 @@ export function fitStickerFonts(article, layout) {
   let item = layout.item;
   applyItemSize(article, item);
   const contentLines = [...article.querySelectorAll(".item-line, .expiry-line, .defect-line")];
-  const defectBlocks = [...article.querySelectorAll(".defect-line")].map((line) => line.parentElement);
+  const stackedBlocks = [...article.querySelectorAll(".defect-line, .expiry-line")].map(
+    (line) => line.parentElement
+  );
   while (
     item > MIN_ITEM &&
-    (contentLines.some(lineOverflows) || defectBlocks.some(blockOverflows))
+    (contentLines.some(lineOverflows) || stackedBlocks.some(blockOverflows))
   ) {
     item -= 0.4;
     applyItemSize(article, item);

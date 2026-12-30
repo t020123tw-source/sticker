@@ -53,18 +53,11 @@ textarea {
   }
 }
 
-.sticker-grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 20px;
-}
-
 .sticker-wrap {
   margin: 0;
 }
 
-/* 螢幕預覽專用網格；列印使用 .print-only.sticker-grid */
+/* 螢幕預覽專用網格；列印使用 .print-root */
 .preview-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -105,8 +98,9 @@ textarea {
 
 /* 貼紙本體：7cm × 5cm，字級由 StickerCard 依內容計算後以 inline style 指定 */
 .sticker {
+  --sticker-h: 5cm;
   width: 7cm;
-  height: 5cm;
+  height: var(--sticker-h);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -126,9 +120,9 @@ textarea {
 .sticker .store-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  flex: 0 0 calc(5cm / 3);
+  flex: 0 0 calc(var(--sticker-h) / 3);
   align-items: stretch;
-  height: calc(5cm / 3);
+  height: calc(var(--sticker-h) / 3);
   box-sizing: border-box;
   padding: 0.1cm 0.28cm;
   border-bottom: 2.5px solid #000;
@@ -169,8 +163,8 @@ textarea {
 }
 
 .sticker .items {
-  flex: 0 0 calc(5cm * 2 / 3);
-  height: calc(5cm * 2 / 3);
+  flex: 0 0 calc(var(--sticker-h) * 2 / 3);
+  height: calc(var(--sticker-h) * 2 / 3);
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -233,6 +227,11 @@ textarea {
   vertical-align: bottom;
 }
 
+/* 列印用貼紙略小於 5cm：標籤機可印高度常比 5cm 少一點，剛好 5cm 會被切頁並多吐空白貼紙 */
+.print-sticker .sticker {
+  --sticker-h: 4.95cm;
+}
+
 @media screen {
   .sticker {
     border-radius: 10px;
@@ -256,10 +255,12 @@ textarea {
     }
   }
 
-  .print-only {
-    position: absolute;
+  /* 移出畫面但保留尺寸，列印前才能量測字級 */
+  .print-root {
+    position: fixed;
     left: -10000px;
     top: 0;
+    width: 7cm;
     visibility: hidden;
     pointer-events: none;
   }
@@ -268,83 +269,46 @@ textarea {
 @media print {
   @page {
     size: 7cm 5cm;
-    margin: 0;
+    margin: 0mm !important;
   }
 
   html,
   body,
-  #root {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
+  .print-root {
+    display: block !important;
+    position: static !important;
+    width: 7cm !important;
     height: auto !important;
     min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
     overflow: visible !important;
+    background: white !important;
   }
 
+  /* 只印貼紙清單，操作畫面與擴充功能插入的元素都不佔版面 */
+  body > :not(.print-root),
   .no-print {
     display: none !important;
   }
 
-  .print-only {
-    position: static !important;
-    left: auto !important;
-    visibility: visible !important;
-    pointer-events: auto;
-  }
-
-  .screen-layout,
-  .print-area {
+  /* 換頁只設定在這一層，內層不可再加 */
+  .print-sticker {
     display: block !important;
-    height: auto !important;
-    min-height: 0 !important;
-    overflow: visible !important;
-    background: #fff !important;
+    width: 7cm !important;
+    height: 4.95cm !important;
+    box-sizing: border-box !important;
     margin: 0 !important;
     padding: 0 !important;
-    border: 0 !important;
-    box-shadow: none !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: always !important;
+    break-after: page !important;
   }
 
-  .sticker-grid {
-    display: block !important;
-    gap: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  .sticker-wrap {
-    display: block;
-    width: 7cm;
-    height: 5cm;
-    margin: 0 !important;
-    padding: 0;
-    box-sizing: border-box;
-    overflow: hidden;
-    page-break-after: always;
-    break-after: page;
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-
-  .sticker-wrap:last-child {
-    page-break-after: auto;
-    break-after: auto;
-  }
-
-  .sticker-wrap > div {
-    box-shadow: none !important;
-    outline: none !important;
-    transform: none !important;
-  }
-
-  .sticker {
-    margin: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    outline: none !important;
-    transform: none !important;
-    page-break-after: auto;
-    break-after: auto;
+  .print-sticker:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
   }
 }

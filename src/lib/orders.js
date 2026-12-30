@@ -1,4 +1,4 @@
-import { cleanItemName, isDefectiveItem } from "./packing.js";
+import { cleanItemName, isDefectiveItem, itemQuantity } from "./packing.js";
 
 let seq = 0;
 
@@ -49,7 +49,7 @@ export function hydrateOrder(data, fileName, id = uid("order")) {
         isDefective: isDefectiveItem(item),
         name: cleanItemName(item?.name),
         expiryDate: String(item?.expiryDate || ""),
-        quantity: Number(item?.quantity) || 0,
+        quantity: itemQuantity(item),
       })),
     })),
   };

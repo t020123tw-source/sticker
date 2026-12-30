@@ -7,7 +7,7 @@ export function foldWidth(text) {
 }
 
 const SPEC_FREE_SNACK =
-  /(雪花餅|綜合濃心捲|花生濃心捲|酥脆肉鬆捲|咖啡牛軋餅|香蔥牛軋餅|椒麻牛軋餅|杏仁千層秒殺酥)([\s\S]*)$/;
+  /(雪花餅|綜合濃心捲|花生濃心捲|酥脆肉鬆捲|咖啡牛軋餅|香蔥牛軋餅|椒麻牛軋餅|秒殺酥)([\s\S]*)$/;
 
 function stripSnackSpec(text) {
   return text.replace(SPEC_FREE_SNACK, (_, core, rest) => {
@@ -16,6 +16,24 @@ function stripSnackSpec(text) {
       .replace(/\s*\/\s*盒裝?/g, "");
     return core + kept;
   });
+}
+
+// 單片 / 試吃裝：品名統一成「○○試吃」，貼紙上直接接數量（例如 雪花餅試吃50）
+const TRIAL_PACK = /(雪花餅|雪Q餅|咖啡牛軋餅)[\s\-_/*]*(?:單片|試吃)[\s\S]*$/i;
+const DEFAULT_TRIAL_QUANTITY = 50;
+
+export function isTrialItem(name) {
+  return TRIAL_PACK.test(cleanItemName(name));
+}
+
+// 數量欄有值就用數量欄；沒有時取品名裡的數字（單片50），再沒有就預設 50
+export function itemQuantity(item) {
+  const raw = item?.quantity;
+  if ((raw === null || raw === undefined || raw === "") && isTrialItem(item?.name)) {
+    const match = foldWidth(item.name).match(/(?:單片|試吃)\D{0,3}(\d+)/);
+    return match ? Number(match[1]) : DEFAULT_TRIAL_QUANTITY;
+  }
+  return Math.max(0, Math.round(Number(raw) || 0));
 }
 
 export function hasDefectMark(name) {
@@ -39,10 +57,12 @@ export function cleanItemName(name) {
   text = text.replace(/[糕高]貴館禮/g, "糕貴餡禮");
   text = text.replace(/宮廷[賣實]盒/g, "宮廷寶盒");
   text = text.replace(/牛乳餅/g, "牛軋餅");
+  text = text.replace(/杏仁千層\s*秒殺酥/g, "秒殺酥");
   text = text.replace(/瑕\s*疵\s*盒/g, "");
   if (/宮\s*廷\s*寶\s*盒/.test(text)) return "宮廷寶盒";
   if (/人\s*氣\s*餡\s*禮\s*12入/.test(text)) return "人氣餡禮12入";
   text = stripSnackSpec(text);
+  text = text.replace(TRIAL_PACK, "$1試吃");
   text = text.replace(/\s+/g, " ").trim();
   return text || (hasDefectMark(name) ? "瑕疵盒" : text);
 }
@@ -101,8 +121,18 @@ export function boxMeta(...sources) {
 }
 
 const PINEAPPLE_12_BOX_SIZE = 6;
+const COFFEE_NOUGAT_BOX_SIZE = 24;
+
+// 咖啡牛軋餅盒裝（不含單片 / 試吃）
+function isCoffeeNougatBox(name) {
+  return cleanItemName(name).replace(/\s+/g, "").includes("咖啡牛軋餅") && !isTrialItem(name);
+}
 
 function itemThreshold(item, fallback) {
+  // 試吃裝不裝箱；咖啡牛軋餅固定 24，兩者都不採用辨識到的箱入數
+  if (isTrialItem(item.name)) return 0;
+  if (isCoffeeNougatBox(item.name)) return COFFEE_NOUGAT_BOX_SIZE;
+
   const name = cleanItemName(item.name).replace(/\s+/g, "");
   const pineapple = name.includes("鳳梨酥");
   const spec = specOf(name);
@@ -126,7 +156,11 @@ function hasOwnBoxSize(item) {
 
 export function recalculateStickerType(sticker) {
   const items = sticker?.items || [];
-  const total = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+  // 試吃片數不算進滿箱盒數
+  const total = items.reduce(
+    (sum, item) => sum + (isTrialItem(item.name) ? 0 : Number(item.quantity) || 0),
+    0
+  );
   const threshold = boxThreshold(items, sticker);
   const isFull = threshold > 0 && total >= threshold;
   const type = isFull ? "full" : "loose";
@@ -140,7 +174,7 @@ function cloneItems(items) {
       isDefective: isDefectiveItem(item),
       name: String(item?.name || "").trim(),
       expiryDate: String(item?.expiryDate || ""),
-      quantity: Math.max(0, Math.round(Number(item?.quantity) || 0)),
+      quantity: itemQuantity(item),
       index,
     }))
     .filter((item) => item.name && item.quantity > 0);
@@ -214,9 +248,33 @@ export function packGroup(group) {
   return boxes;
 }
 
+// 咖啡牛軋餅與試吃裝各自成組，不與同類別的其他品項混裝，也不影響其他品項的箱入數
+function splitSpecialGroups(group) {
+  const rest = [];
+  const coffee = [];
+  const trials = [];
+  for (const item of group?.items || []) {
+    if (isTrialItem(item?.name)) trials.push(item);
+    else if (isCoffeeNougatBox(item?.name)) coffee.push(item);
+    else rest.push(item);
+  }
+  const part = (suffix, items, size) => ({
+    ...group,
+    id: `${group.id}:${suffix}`,
+    items,
+    minPerBox: size,
+    boxSize: size,
+  });
+  return [
+    ...(rest.length ? [{ ...group, items: rest }] : []),
+    ...(coffee.length ? [part("coffee", coffee, COFFEE_NOUGAT_BOX_SIZE)] : []),
+    ...trials.map((item, index) => part(`trial${index}`, [item], 0)),
+  ];
+}
+
 export function packOrder(order) {
   const stickers = [];
-  for (const group of order?.groups || []) {
+  for (const group of (order?.groups || []).flatMap(splitSpecialGroups)) {
     const packed = packGroup(group);
     const meta = boxMeta(group, { mergeGroup: group?.categoryCode || group?.id });
     packed.forEach((box, boxIndex) => {
@@ -237,23 +295,39 @@ export function packOrder(order) {
   return stickers;
 }
 
-const SNACK_KEYWORDS = [
-  "鳳梨酥",
-  "雪花餅",
-  "雪Q餅",
-  "綜合濃心捲",
-  "花生濃心捲",
-  "酥脆肉鬆捲",
-  "咖啡牛軋餅",
-  "香蔥牛軋餅",
-  "椒麻牛軋餅",
-  "杏仁千層秒殺酥",
+// 零食白名單，同時也是列印勾選框的清單；defaultPrint 為開啟網頁時的預設勾選
+export const SNACK_CATEGORIES = [
+  { id: "pineapple", label: "鳳梨酥", keywords: ["鳳梨酥"], defaultPrint: false, showExpiry: true },
+  { id: "snowflake", label: "雪花餅", keywords: ["雪花餅", "雪Q餅"], defaultPrint: false, showExpiry: true },
+  { id: "mixed-roll", label: "綜合濃心捲", keywords: ["綜合濃心捲"], defaultPrint: true },
+  { id: "peanut-roll", label: "花生濃心捲", keywords: ["花生濃心捲"], defaultPrint: true },
+  { id: "floss-roll", label: "酥脆肉鬆捲", keywords: ["酥脆肉鬆捲"], defaultPrint: true },
+  { id: "coffee-nougat", label: "咖啡牛軋餅", keywords: ["咖啡牛軋餅"], defaultPrint: true },
+  { id: "scallion-nougat", label: "香蔥牛軋餅", keywords: ["香蔥牛軋餅"], defaultPrint: true },
+  { id: "pepper-nougat", label: "椒麻牛軋餅", keywords: ["椒麻牛軋餅"], defaultPrint: true },
+  { id: "almond-crisp", label: "秒殺酥", keywords: ["秒殺酥"], defaultPrint: true },
 ];
 
-export function isSnack(name) {
+export function snackCategory(name) {
   // cleanItemName 會把全形 Ｑ 轉成半形 Q，並校正牛乳餅等錯字
   const text = cleanItemName(name).replace(/\s+/g, "").toUpperCase();
-  return SNACK_KEYWORDS.some((keyword) => text.includes(keyword));
+  return SNACK_CATEGORIES.find(({ keywords }) => keywords.some((keyword) => text.includes(keyword)));
+}
+
+export function isSnack(name) {
+  return Boolean(snackCategory(name));
+}
+
+export function defaultSnackPrint() {
+  return Object.fromEntries(SNACK_CATEGORIES.map(({ id, defaultPrint }) => [id, defaultPrint]));
+}
+
+// 貼紙內只要有任一零食未勾選，整張就不列印
+export function shouldPrintSticker(sticker, snackPrint) {
+  return (sticker.items || []).every((item) => {
+    const category = snackCategory(item.name);
+    return !category || snackPrint[category.id];
+  });
 }
 
 function normalizeStoreName(name) {
@@ -299,12 +373,6 @@ export function sortStickers(stickers) {
         a.index - b.index
     )
     .map(({ sticker }) => sticker);
-}
-
-export function isPineappleCakeSticker(sticker) {
-  return (sticker.items || []).some((item) =>
-    cleanItemName(item.name).replace(/\s+/g, "").includes("鳳梨酥")
-  );
 }
 
 export function buildBaseStickers(orders) {
