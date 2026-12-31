@@ -323,7 +323,7 @@ export default function App() {
                 ) : null}
               </p>
               <p className="text-xs font-medium text-stone-400">
-                標籤 7cm × 5cm · 列印先排零食、再排非零食，同品名依門市順序，台中非零食排最後
+                標籤 7cm × 5cm · 列印先排零食，再依 6入、9入、12入排禮盒，同品名依門市順序，台中禮盒排最後
               </p>
             </div>
             <div className="no-print flex w-full flex-wrap items-center gap-x-4 gap-y-3 border-t border-stone-100 pt-3">

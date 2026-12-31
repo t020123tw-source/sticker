@@ -331,8 +331,13 @@ export function snackCategory(name) {
   );
 }
 
+// 零食分類：勾選框品項，加上宮廷寶盒、鳳翠流金（這兩項沒有勾選框，一律列印）
+const EXTRA_SNACK = ["宮廷寶盒", "鳳翠流金"];
+
 export function isSnack(name) {
-  return Boolean(snackCategory(name));
+  if (snackCategory(name)) return true;
+  const text = cleanItemName(name).replace(/\s+/g, "");
+  return EXTRA_SNACK.some((keyword) => text.includes(keyword));
 }
 
 export function defaultSnackPrint() {
@@ -363,16 +368,42 @@ function compareText(a, b) {
   return nameCollator.compare(a, b) || (a < b ? -1 : 1);
 }
 
+// 排序用品名：去掉數量與殘留的「/盒」，同名商品才會歸成一組。
+// 6入／9入／12入會保留，因為那是不同品項。
+function sortItemName(name) {
+  const text = simplifyItemName(name)
+    .replace(/[*×xX]\d+$/g, "")
+    .replace(/[/／]盒裝?$/g, "");
+  // 故宮鳳翠流金與鳳翠流金視為同一品項
+  return text.includes("鳳翠流金") ? "鳳翠流金" : text;
+}
+
+// 禮盒子分類：所有 6入 排完才排 9入，依此類推。零食不使用這一層。
+function giftSpecRank(name) {
+  const text = cleanItemName(name).replace(/\s+/g, "");
+  // 糕貴、金羊尊榮、三陽開泰優先於入數，避免「糕貴餡禮9入」被分進 9入
+  if (text.includes("糕貴")) return 3;
+  if (text.includes("金羊尊榮") || text.includes("三陽開泰")) return 4;
+  if (/(?:^|[^\d])6入/.test(text)) return 0;
+  if (/(?:^|[^\d])9入/.test(text)) return 1;
+  if (/(?:^|[^\d])12入/.test(text)) return 2;
+  return 5;
+}
+
 function sortKey(sticker, index) {
+  // 合併貼紙一律以第一個品項決定分類與排序
   const firstName = sticker.items?.[0]?.name || "";
   const store = normalizeStoreName(sticker.storeShortName);
-  // 0 零食、1 非零食、2 台中非零食
+  // 0 所有門市的零食（含宮廷寶盒、鳳翠流金、台中零食）
+  // 1 非台中門市的餅類／禮盒
+  // 2 台中門市的餅類／禮盒
   const category = isSnack(firstName) ? 0 : store === "台中" ? 2 : 1;
   return {
     sticker,
     index,
     category,
-    name: simplifyItemName(firstName),
+    spec: category === 0 ? 0 : giftSpecRank(firstName),
+    name: sortItemName(firstName),
     store,
     rank: storeRank(store),
   };
@@ -384,6 +415,7 @@ export function sortStickers(stickers) {
     .sort(
       (a, b) =>
         a.category - b.category ||
+        a.spec - b.spec ||
         compareText(a.name, b.name) ||
         a.rank - b.rank ||
         compareText(a.store, b.store) ||
