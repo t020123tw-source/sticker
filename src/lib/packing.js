@@ -66,6 +66,8 @@ export function cleanItemName(name) {
   text = text.replace(/杏仁千層\s*秒殺酥/g, "秒殺酥");
   text = text.replace(/瑕\s*疵\s*盒/g, "");
   if (/宮\s*廷\s*寶\s*盒/.test(text)) return "宮廷寶盒";
+  // 故宮鳳翠流金、故宮鳳翠金、鳳翠金等漏字或加字，一律統一成鳳翠流金
+  if (/鳳\s*翠/.test(text)) return "鳳翠流金";
   if (/人\s*氣\s*餡\s*禮\s*12入/.test(text)) return "人氣餡禮12入";
   text = stripSnackSpec(text);
   if (trialInBrackets) text = text.replace(/(雪花餅|雪Q餅|咖啡牛軋餅)/i, "$1試吃");
@@ -371,11 +373,9 @@ function compareText(a, b) {
 // 排序用品名：去掉數量與殘留的「/盒」，同名商品才會歸成一組。
 // 6入／9入／12入會保留，因為那是不同品項。
 function sortItemName(name) {
-  const text = simplifyItemName(name)
+  return simplifyItemName(name)
     .replace(/[*×xX]\d+$/g, "")
     .replace(/[/／]盒裝?$/g, "");
-  // 故宮鳳翠流金與鳳翠流金視為同一品項
-  return text.includes("鳳翠流金") ? "鳳翠流金" : text;
 }
 
 // 禮盒子分類：所有 6入 排完才排 9入，依此類推。零食不使用這一層。
