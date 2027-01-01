@@ -390,19 +390,27 @@ function giftSpecRank(name) {
   return 5;
 }
 
+// 單顆、單片、試吃：看清理後的品名，也看清理前的原文（括號裡的字樣清理後會消失）
+function isPieceItem(name) {
+  const raw = foldWidth(name).replace(/\s+/g, "");
+  const cleaned = cleanItemName(name).replace(/\s+/g, "");
+  return /單顆|單片|試吃/.test(raw) || /單顆|單片|試吃/.test(cleaned);
+}
+
 function sortKey(sticker, index) {
   // 合併貼紙一律以第一個品項決定分類與排序
   const firstName = sticker.items?.[0]?.name || "";
   const store = normalizeStoreName(sticker.storeShortName);
-  // 0 所有門市的零食（含宮廷寶盒、鳳翠流金、台中零食）
-  // 1 非台中門市的餅類／禮盒
-  // 2 台中門市的餅類／禮盒
-  const category = isSnack(firstName) ? 0 : store === "台中" ? 2 : 1;
+  // 0 所有門市的單顆／單片／試吃（含台中）
+  // 1 所有門市的零食（含宮廷寶盒、鳳翠流金、台中零食；不含單顆／單片／試吃）
+  // 2 非台中門市的餅類／禮盒
+  // 3 台中門市的餅類／禮盒
+  const category = isPieceItem(firstName) ? 0 : isSnack(firstName) ? 1 : store === "台中" ? 3 : 2;
   return {
     sticker,
     index,
     category,
-    spec: category === 0 ? 0 : giftSpecRank(firstName),
+    spec: category < 2 ? 0 : giftSpecRank(firstName),
     name: sortItemName(firstName),
     store,
     rank: storeRank(store),
